@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Home, Landmark, MessageSquare, ReceiptText, Settings, Wallet } from "lucide-react";
+import { ArrowLeftRight, CreditCard, Home, Landmark, MessageSquare, ReceiptText, Settings, Wallet } from "lucide-react";
 
 export const sidebarLinks = [
   {
@@ -30,6 +30,11 @@ export const sidebarLinks = [
     icon: MessageSquare,
     route: "/assistant",
     label: "Assistant",
+  },
+  {
+    icon: CreditCard,
+    route: "/billing",
+    label: "Billing",
   },
   {
     icon: Settings,

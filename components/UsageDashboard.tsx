@@ -4,10 +4,12 @@ import { PLANS, PlanTier } from '@/lib/plans';
 
 interface UsageDashboardProps {
   connectedBanks: number;
+  /** null when the count could not be read. */
+  transfersThisMonth: number | null;
   currentPlan: string;
 }
 
-const UsageDashboard = ({ connectedBanks, currentPlan }: UsageDashboardProps) => {
+const UsageDashboard = ({ connectedBanks, transfersThisMonth, currentPlan }: UsageDashboardProps) => {
   const plan = PLANS[(currentPlan as PlanTier) || 'free'] || PLANS.free;
   const bankLimit = plan.limits.maxConnectedBanks;
   const bankPercentage = bankLimit === Infinity ? 0 : Math.min((connectedBanks / bankLimit) * 100, 100);
@@ -37,7 +39,7 @@ const UsageDashboard = ({ connectedBanks, currentPlan }: UsageDashboardProps) =>
         <div className="card flex flex-col gap-1 p-5">
           <p className="text-13 text-ink-2">Transfers this month</p>
           <p className="figure text-24 font-medium text-ink">
-            0
+            {transfersThisMonth ?? '–'}
             <span className="font-sans text-14 font-normal text-ink-3">
               {' '}of {plan.limits.maxTransfersPerMonth === Infinity ? 'unlimited' : plan.limits.maxTransfersPerMonth}
             </span>

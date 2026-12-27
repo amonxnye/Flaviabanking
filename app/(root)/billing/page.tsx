@@ -3,12 +3,16 @@ import PricingCards from '@/components/PricingCards';
 import UsageDashboard from '@/components/UsageDashboard';
 import { getAccounts } from '@/lib/actions/bank.actions';
 import { getLoggedInUser } from '@/lib/actions/user.actions';
+import { countTransfersThisMonth } from '@/lib/usage';
 
 const Billing = async () => {
   const loggedIn = await getLoggedInUser();
   if (!loggedIn) return null;
 
-  const accounts = await getAccounts({ userId: loggedIn.$id });
+  const [accounts, transfersThisMonth] = await Promise.all([
+    getAccounts({ userId: loggedIn.$id }),
+    countTransfersThisMonth(loggedIn.$id).catch(() => null),
+  ]);
   const currentPlan = loggedIn.planTier || 'free';
 
   return (
@@ -20,6 +24,7 @@ const Billing = async () => {
 
       <UsageDashboard
         connectedBanks={accounts?.totalBanks || 0}
+        transfersThisMonth={transfersThisMonth}
         currentPlan={currentPlan}
       />
 

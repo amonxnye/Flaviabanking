@@ -32,6 +32,13 @@ const TransactionsTable = ({ transactions, compact = false }: TransactionTablePr
           </TableRow>
         </TableHeader>
         <TableBody>
+          {!transactions?.length && (
+            <TableRow className="border-line hover:bg-transparent">
+              <TableCell colSpan={6} className="px-4 py-10 text-center text-14 text-ink-2">
+                No transactions on this account yet
+              </TableCell>
+            </TableRow>
+          )}
           {(transactions || []).map((t: Transaction) => {
             const status = displayStatus(t)
             const isNegative = t.type === 'debit' || t.amount < 0;

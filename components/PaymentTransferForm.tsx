@@ -26,7 +26,7 @@ import { Textarea } from "./ui/textarea";
 const formSchema = z.object({
   email: z.string().email("Invalid email address"),
   name: z.string().min(4, "Transfer note is too short"),
-  amount: z.string().min(4, "Amount is too short"),
+  amount: z.string().trim().regex(/^\d+(\.\d{1,2})?$/, "Enter an amount like 25 or 25.50"),
   senderBank: z.string().min(4, "Please select a valid bank account"),
   sharableId: z.string().min(8, "Please select a valid sharable Id"),
 });
@@ -45,7 +45,8 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
       name: "",
       email: "",
       amount: "",
-      senderBank: "",
+      // The dropdown shows the first account as selected, so the form starts with it too.
+      senderBank: accounts[0]?.appwriteItemId ?? "",
       sharableId: "",
     },
   });
@@ -68,7 +69,8 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
       if (result.ok) {
         form.reset();
         setIdempotencyKey(crypto.randomUUID());
-        router.push("/");
+        // Show the sender's history, where the new transfer is listed as pending.
+        router.push(`/transaction-history?id=${data.senderBank}`);
         return;
       }
 

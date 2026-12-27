@@ -18,6 +18,7 @@ import Logo from './Logo';
 import { getFirebaseAuth } from '@/lib/firebase/client';
 import {
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
@@ -52,6 +53,7 @@ const AuthForm = ({ type }: { type: string }) => {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [resetNotice, setResetNotice] = useState('');
 
   const formSchema = authFormSchema(type);
 
@@ -135,6 +137,27 @@ const AuthForm = ({ type }: { type: string }) => {
       }
     }
 
+  // Firebase emails a one-time reset link. The reply is the same whether or
+  // not the email has an account, so the form cannot be used to find accounts.
+  const sendReset = async () => {
+    const email = form.getValues('email');
+    if (!z.string().email().safeParse(email).success) {
+      form.setError('email', { message: 'Enter your email, then press Forgot password' });
+      return;
+    }
+    setErrorMessage('');
+    setResetNotice('');
+    try {
+      await sendPasswordResetEmail(getFirebaseAuth(), email);
+    } catch (error) {
+      if ((error as { code?: string })?.code !== 'auth/user-not-found') {
+        setErrorMessage(friendlyAuthError(error));
+        return;
+      }
+    }
+    setResetNotice(`If ${email} has an account, we sent it a link to reset the password. Check your inbox.`);
+  };
+
   const title = user ? 'Link a bank' : type === 'sign-in' ? 'Sign in' : 'Create your account';
   const subtitle = user
     ? 'Connect your first bank to see balances and send transfers'
@@ -157,6 +180,7 @@ const AuthForm = ({ type }: { type: string }) => {
       {user ? (
         <div className="flex flex-col gap-4">
           <PlaidLink user={user} variant="primary" />
+          <Link href="/" className="form-link text-center">Skip for now and go to Home</Link>
         </div>
       ): (
         <>
@@ -184,6 +208,18 @@ const AuthForm = ({ type }: { type: string }) => {
               <CustomInput control={form.control} name='email' label="Email" placeholder='name@company.com' />
 
               <CustomInput control={form.control} name='password' label="Password" placeholder={type === 'sign-in' ? 'Your password' : 'At least 8 characters'} />
+
+              {type === 'sign-in' && (
+                <button type="button" onClick={sendReset} className="form-link -mt-2 self-end">
+                  Forgot password?
+                </button>
+              )}
+
+              {resetNotice && (
+                <div className="notice bg-positive-soft text-positive" role="status">
+                  {resetNotice}
+                </div>
+              )}
 
               {errorMessage && (
                 <div className="notice bg-negative-soft text-negative" role="alert">

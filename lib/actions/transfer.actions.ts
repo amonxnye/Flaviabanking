@@ -9,6 +9,7 @@ import { createTransfer } from "./dwolla.actions";
 import { createAuditLog } from "../audit";
 import { decryptId } from "../utils";
 import { checkTransferLimit, getPlanForUser } from "../plans";
+import { countTransfersThisMonth } from "../usage";
 
 const TRANSFER_MIN_AMOUNT = 1.0;
 const TRANSFER_MAX_AMOUNT = 10000.0;
@@ -127,18 +128,9 @@ export async function transferFunds(input: TransferFundsInput): Promise<Transfer
 async function checkPlanLimit(uid: string, amount: number) {
   const profile = await adminDb().collection(COLLECTIONS.users).doc(uid).get();
   const plan = getPlanForUser(profile.data()?.planTier);
+  const sentThisMonth = await countTransfersThisMonth(uid);
 
-  const monthStart = new Date();
-  monthStart.setUTCDate(1);
-  monthStart.setUTCHours(0, 0, 0, 0);
-  const sentThisMonth = await adminDb()
-    .collection(COLLECTIONS.transactions)
-    .where("senderId", "==", uid)
-    .where("createdAt", ">=", monthStart)
-    .count()
-    .get();
-
-  return checkTransferLimit(amount, sentThisMonth.data().count, plan.tier);
+  return checkTransferLimit(amount, sentThisMonth, plan.tier);
 }
 
 async function startDwollaTransfer(

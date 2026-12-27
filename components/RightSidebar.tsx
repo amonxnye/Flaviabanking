@@ -27,11 +27,15 @@ const RightSidebar = ({ user, transactions, banks }: RightSidebarProps) => {
       <section className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h2 className="header-2">My banks</h2>
-          <Link href="/" className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-13 text-ink-2 transition-colors hover:bg-subtle hover:text-ink">
+          <Link href="/my-banks" className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-13 text-ink-2 transition-colors hover:bg-subtle hover:text-ink">
             <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
             Add bank
           </Link>
         </div>
+
+        {!(banks?.length > 0) && (
+          <p className="text-13 text-ink-3">No banks linked yet</p>
+        )}
 
         {banks?.length > 0 && (
           <div className="relative pb-4">
@@ -57,15 +61,17 @@ const RightSidebar = ({ user, transactions, banks }: RightSidebarProps) => {
         )}
       </section>
 
-      <section className="flex flex-col gap-4">
-        <h2 className="header-2">Top categories</h2>
+      {categories.length > 0 && (
+        <section className="flex flex-col gap-4">
+          <h2 className="header-2">Top categories</h2>
 
-        <ul className="flex flex-col gap-4">
-          {categories.map((category) => (
-            <Category key={category.name} category={category} />
-          ))}
-        </ul>
-      </section>
+          <ul className="flex flex-col gap-4">
+            {categories.map((category) => (
+              <Category key={category.name} category={category} />
+            ))}
+          </ul>
+        </section>
+      )}
     </aside>
   )
 }
