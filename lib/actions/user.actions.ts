@@ -85,8 +85,10 @@ export const signUp = async ({ idToken, ...userData }: CompleteSignUpParams) => 
 
     const dwollaCustomerId = extractCustomerIdFromUrl(dwollaCustomerUrl);
 
+    // SSN and date of birth are only for Dwolla's identity check. Never store them.
+    const { ssn, dateOfBirth, ...storedData } = userData;
     const profile = {
-      ...userData,
+      ...storedData,
       userId: uid,
       name: `${firstName} ${lastName}`,
       dwollaCustomerId,

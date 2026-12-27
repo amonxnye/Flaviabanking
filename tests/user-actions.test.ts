@@ -70,6 +70,17 @@ describe("sign-up (D23, D24)", () => {
     expect(h.db.col("users").get("alice")).toBeDefined();
   });
 
+  it("sends SSN and date of birth to Dwolla but never stores or returns them", async () => {
+    h.dwolla.createDwollaCustomer.mockResolvedValue("https://dwolla/customers/c1");
+    const res = await signUp(signUpInput);
+    expect(h.dwolla.createDwollaCustomer).toHaveBeenCalledWith(expect.objectContaining({ ssn: "1234", dateOfBirth: "1990-01-01" }));
+    const saved = h.db.col("users").get("alice")!;
+    expect(saved).not.toHaveProperty("ssn");
+    expect(saved).not.toHaveProperty("dateOfBirth");
+    expect(res).not.toHaveProperty("ssn");
+    expect(res).not.toHaveProperty("dateOfBirth");
+  });
+
   it("points a login without a profile back to sign-up", async () => {
     const res = await signIn({ idToken: "tok" });
     expect((res as { error: string }).error).toMatch(/Go to Sign up/);
