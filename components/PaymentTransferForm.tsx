@@ -24,30 +24,29 @@ import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 
 const formSchema = z.object({
-  email: z.string().email("Invalid email address"),
   name: z.string().min(4, "Transfer note is too short"),
-  amount: z.string().trim().regex(/^\d+(\.\d{1,2})?$/, "Enter an amount like 25 or 25.50"),
-  senderBank: z.string().min(4, "Please select a valid bank account"),
-  sharableId: z.string().min(8, "Please select a valid sharable Id"),
+  amount: z.string().trim().regex(/^\d+(\.\d{1,2})?$/, "Enter an amount like 25000 or 25.50"),
+  senderBank: z.string().min(1, "Choose the account the money leaves from"),
+  receiverBank: z.string().min(1, "Choose the account the money goes to"),
 });
 
+/** Record a transfer between two of the user's own accounts. */
 const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [transferError, setTransferError] = useState('');
-  // One key per transfer attempt: a double click or a retry after a timeout
-  // reuses it, so the server never starts the same transfer twice.
+  // One key per transfer attempt: a double click or a retry reuses it, so the
+  // server never records the same transfer twice.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       name: "",
-      email: "",
       amount: "",
-      // The dropdown shows the first account as selected, so the form starts with it too.
-      senderBank: accounts[0]?.appwriteItemId ?? "",
-      sharableId: "",
+      // The dropdowns show these accounts as selected, so the form starts with them too.
+      senderBank: accounts[0]?.id || "",
+      receiverBank: accounts[1]?.id || "",
     },
   });
 
@@ -59,26 +58,22 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
     try {
       const result = await transferFunds({
         idempotencyKey,
-        senderBankId: data.senderBank,
-        sharableId: data.sharableId,
-        amount: data.amount,
         name: data.name,
-        email: data.email,
+        amount: data.amount,
+        senderBankId: data.senderBank,
+        receiverBankId: data.receiverBank,
       });
 
       if (result.ok) {
         form.reset();
         setIdempotencyKey(crypto.randomUUID());
-        // Show the sender's history, where the new transfer is listed as pending.
+        // Show the source account's history, where the new transfer is listed.
         router.push(`/transaction-history?id=${data.senderBank}`);
         return;
       }
-
       setTransferError(result.error);
-      // Keep the key only when the outcome is unknown, so a retry is safe.
-      if (!result.retryable) setIdempotencyKey(crypto.randomUUID());
     } catch {
-      setTransferError('Transfer failed. Please try again.');
+      setTransferError('The transfer could not be recorded. Please try again.');
     }
 
     setIsLoading(false);
@@ -97,9 +92,9 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
           render={() => (
             <FormItem className={row}>
               <div className="flex flex-col gap-1">
-                <FormLabel className={label}>Source bank</FormLabel>
+                <FormLabel className={label}>From account</FormLabel>
                 <FormDescription className={hint}>
-                  The linked account the money leaves from
+                  The account the money leaves
                 </FormDescription>
               </div>
               <div className="flex w-full flex-col gap-2">
@@ -107,6 +102,34 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
                   <BankDropdown
                     accounts={accounts}
                     setValue={form.setValue}
+                    fieldName="senderBank"
+                    otherStyles="!w-full"
+                  />
+                </FormControl>
+                <FormMessage className="form-message" />
+              </div>
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="receiverBank"
+          render={() => (
+            <FormItem className={row}>
+              <div className="flex flex-col gap-1">
+                <FormLabel className={label}>To account</FormLabel>
+                <FormDescription className={hint}>
+                  The account that receives it, in the same currency
+                </FormDescription>
+              </div>
+              <div className="flex w-full flex-col gap-2">
+                <FormControl>
+                  <BankDropdown
+                    accounts={accounts}
+                    setValue={form.setValue}
+                    fieldName="receiverBank"
+                    initialId={accounts[1]?.id}
                     otherStyles="!w-full"
                   />
                 </FormControl>
@@ -124,68 +147,14 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
               <div className="flex flex-col gap-1">
                 <FormLabel className={label}>Transfer note</FormLabel>
                 <FormDescription className={hint}>
-                  A short note about what this transfer is for
+                  What this transfer is for. It shows in both accounts&apos; history
                 </FormDescription>
               </div>
               <div className="flex w-full flex-col gap-2">
                 <FormControl>
                   <Textarea
-                    placeholder="Invoice 1042, October supplies"
+                    placeholder="Float for the till"
                     className="input-class min-h-[88px] py-2"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage className="form-message" />
-              </div>
-            </FormItem>
-          )}
-        />
-
-        <div className="flex flex-col gap-1 bg-canvas/60 px-6 py-4">
-          <h2 className="text-16 font-medium text-ink">
-            Recipient
-          </h2>
-          <p className="text-13 text-ink-2">
-            Their email and the shareable ID shown under their card on My banks
-          </p>
-        </div>
-
-        <FormField
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <FormItem className={row}>
-              <FormLabel className={`${label} md:pt-2.5`}>
-                Recipient&apos;s email
-              </FormLabel>
-              <div className="flex w-full flex-col gap-2">
-                <FormControl>
-                  <Input
-                    type="email"
-                    placeholder="name@company.com"
-                    className="input-class"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage className="form-message" />
-              </div>
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="sharableId"
-          render={({ field }) => (
-            <FormItem className={row}>
-              <FormLabel className={`${label} md:pt-2.5`}>
-                Recipient&apos;s shareable ID
-              </FormLabel>
-              <div className="flex w-full flex-col gap-2">
-                <FormControl>
-                  <Input
-                    placeholder="Paste the ID they shared with you"
-                    className="input-class figure"
                     {...field}
                   />
                 </FormControl>
@@ -201,13 +170,13 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
           render={({ field }) => (
             <FormItem className={row}>
               <FormLabel className={`${label} md:pt-2.5`}>
-                Amount (USD)
+                Amount
               </FormLabel>
               <div className="flex w-full flex-col gap-2">
                 <FormControl>
                   <Input
                     inputMode="decimal"
-                    placeholder="250.00"
+                    placeholder="50000"
                     className="input-class figure max-w-[240px]"
                     {...field}
                   />
@@ -227,10 +196,10 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
           <Button type="submit" disabled={isLoading} className="btn-primary min-w-[160px]">
             {isLoading ? (
               <>
-                <Loader2 size={16} className="mr-2 animate-spin" aria-hidden="true" /> Sending…
+                <Loader2 size={16} className="mr-2 animate-spin" aria-hidden="true" /> Recording…
               </>
             ) : (
-              "Transfer funds"
+              "Record transfer"
             )}
           </Button>
         </div>

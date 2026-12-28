@@ -5,17 +5,17 @@ import { useSearchParams, useRouter } from "next/navigation";
 
 import { cn, formUrlQuery, formatAmount } from "@/lib/utils";
 
-const BankInfo = ({ account, appwriteItemId, type }: BankInfoProps) => {
+const BankInfo = ({ account, accountId, type }: BankInfoProps) => {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const isActive = appwriteItemId === account?.appwriteItemId;
+  const isActive = accountId === account?.id;
 
   const handleBankChange = () => {
     const newUrl = formUrlQuery({
       params: searchParams.toString(),
       key: "id",
-      value: account?.appwriteItemId,
+      value: account?.id,
     });
     router.push(newUrl, { scroll: false });
   };
@@ -34,10 +34,12 @@ const BankInfo = ({ account, appwriteItemId, type }: BankInfoProps) => {
       <div className="flex min-w-0 flex-1 flex-col">
         <h2 className="truncate text-14 font-medium text-ink">{account.name}</h2>
         {type === "full" && (
-          <p className="text-13 text-ink-3 first-letter:uppercase">{account.subtype}</p>
+          <p className="truncate text-13 text-ink-3">
+            {[account.institution, account.holder && `for ${account.holder}`].filter(Boolean).join(' · ')}
+          </p>
         )}
       </div>
-      <p className="figure text-14 text-ink">{formatAmount(account.currentBalance)}</p>
+      <p className="figure text-14 text-ink">{formatAmount(account.currentBalance, account.currency)}</p>
     </div>
   );
 };

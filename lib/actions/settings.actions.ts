@@ -4,19 +4,20 @@ import { z } from "zod";
 import { adminAuth, adminDb, COLLECTIONS, toDoc, toDocs } from "../firebase/admin";
 import { clearSessionCookie, getSessionUid } from "../session";
 import { parseStringify } from "../utils";
-import { plaidClient } from "../plaid";
-import { deactivateDwollaCustomer } from "./dwolla.actions";
 
 // Firestore allows 500 writes per batch; stay under it.
 const DELETE_BATCH_SIZE = 400;
 
+const optionalText = (max: number) => z.string().trim().max(max).optional().default('');
+
 const profileUpdateSchema = z.object({
-  firstName: z.string().min(2).max(50).regex(/^[a-zA-Z\s'-]+$/),
-  lastName: z.string().min(2).max(50).regex(/^[a-zA-Z\s'-]+$/),
-  address1: z.string().min(5).max(100),
-  city: z.string().min(2).max(50),
-  state: z.string().length(2).regex(/^[A-Z]{2}$/),
-  postalCode: z.string().regex(/^\d{5}(-\d{4})?$/),
+  firstName: z.string().trim().min(2).max(50).regex(/^[a-zA-Z\s'-]+$/),
+  lastName: z.string().trim().min(2).max(50).regex(/^[a-zA-Z\s'-]+$/),
+  organization: optionalText(100),
+  address1: optionalText(100),
+  city: optionalText(50),
+  state: optionalText(50),
+  postalCode: optionalText(20),
 });
 
 async function requireSelf(userId: string) {
@@ -27,16 +28,16 @@ async function requireSelf(userId: string) {
   return uid;
 }
 
-async function listUserBanks(userId: string) {
-  const snap = await adminDb().collection(COLLECTIONS.banks).where('userId', '==', userId).get();
-  return toDocs<{ userId: string; accessToken?: string }>(snap);
+async function listUserAccounts(userId: string) {
+  const snap = await adminDb().collection(COLLECTIONS.accounts).where('userId', '==', userId).get();
+  return toDocs<{ userId: string }>(snap);
 }
 
-async function listBankTransactions(bankId: string) {
+async function listAccountTransactions(accountId: string) {
   const col = adminDb().collection(COLLECTIONS.transactions);
   const [sent, received] = await Promise.all([
-    col.where('senderBankId', '==', bankId).get(),
-    col.where('receiverBankId', '==', bankId).get(),
+    col.where('senderBankId', '==', accountId).get(),
+    col.where('receiverBankId', '==', accountId).get(),
   ]);
   return { sent: toDocs(sent), received: toDocs(received) };
 }
@@ -46,10 +47,11 @@ export const updateUserProfile = async (
   data: {
     firstName: string;
     lastName: string;
-    address1: string;
-    city: string;
-    state: string;
-    postalCode: string;
+    organization?: string;
+    address1?: string;
+    city?: string;
+    state?: string;
+    postalCode?: string;
   }
 ) => {
   try {
@@ -83,11 +85,11 @@ export const exportUserData = async (userId: string) => {
     const profileDoc = toDoc<Record<string, string>>(
       await adminDb().collection(COLLECTIONS.users).doc(userId).get()
     );
-    const banks = await listUserBanks(userId);
+    const banks = await listUserAccounts(userId);
 
     const allTransactions: any[] = [];
     for (const bank of banks) {
-      const { sent, received } = await listBankTransactions(bank.$id);
+      const { sent, received } = await listAccountTransactions(bank.$id);
       allTransactions.push(...sent, ...received);
     }
 
@@ -96,19 +98,21 @@ export const exportUserData = async (userId: string) => {
       profile: profileDoc ? {
         firstName: profileDoc.firstName,
         lastName: profileDoc.lastName,
+        organization: profileDoc.organization,
         email: profileDoc.email,
         address1: profileDoc.address1,
         city: profileDoc.city,
         state: profileDoc.state,
         postalCode: profileDoc.postalCode,
       } : null,
-      connectedBanks: banks.length,
+      accounts: banks.map(b => ({ name: (b as any).name, institution: (b as any).institution, currency: (b as any).currency, balance: (b as any).balance })),
       transactions: allTransactions.map(t => ({
         name: t.name,
         amount: t.amount,
         category: t.category,
         channel: t.channel,
-        email: t.email,
+        from: t.senderBankId,
+        to: t.receiverBankId,
         date: t.$createdAt,
       })),
     };
@@ -123,13 +127,10 @@ export const exportUserData = async (userId: string) => {
 /**
  * Delete the signed-in user's account.
  *
- * Deleted: profile, linked banks (and their Plaid items), transfers the user
- * sent, wallet history, and the login. The Dwolla customer is deactivated.
- * Kept: transfers other customers sent to this user (they are also the
- * sender's records) and security audit logs.
+ * Deleted: profile, accounts, the transfers between them, wallet history,
+ * and the login. Kept: security audit logs.
  *
- * Order: outside services first (best effort), then Firestore in batches, then
- * the login last. If a step fails the user can still sign in and retry; a
+ * Order: Firestore in batches, then the login last. If a step fails the user can still sign in and retry; a
  * login left without a profile can finish sign-up again.
  */
 export const deleteUserAccount = async (userId: string) => {
@@ -138,28 +139,19 @@ export const deleteUserAccount = async (userId: string) => {
 
     const db = adminDb();
     const userRef = db.collection(COLLECTIONS.users).doc(userId);
-    const profile = toDoc<{ dwollaCustomerUrl?: string }>(await userRef.get());
-    const banks = await listUserBanks(userId);
+    const accounts = await listUserAccounts(userId);
 
-    // 1. Outside services. Failures are logged and do not block deletion.
-    await Promise.all(
-      banks.map((bank) =>
-        bank.accessToken
-          ? plaidClient.itemRemove({ access_token: bank.accessToken }).catch((e) =>
-              console.error('Failed to remove Plaid item:', e)
-            )
-          : undefined
-      )
-    );
-    if (profile?.dwollaCustomerUrl) await deactivateDwollaCustomer(profile.dwollaCustomerUrl);
-
-    // 2. Firestore documents.
+    // Transfers are always between the user's own accounts, so both
+    // directions belong to them.
+    // A transfer is listed under both of its accounts; collect each id once.
+    const transferIds = new Set<string>();
     const refs: FirebaseFirestore.DocumentReference[] = [];
-    for (const bank of banks) {
-      const { sent } = await listBankTransactions(bank.$id);
-      refs.push(...sent.map((txn) => db.collection(COLLECTIONS.transactions).doc(txn.$id)));
-      refs.push(db.collection(COLLECTIONS.banks).doc(bank.$id));
+    for (const account of accounts) {
+      const { sent, received } = await listAccountTransactions(account.$id);
+      [...sent, ...received].forEach((txn) => transferIds.add(txn.$id));
+      refs.push(db.collection(COLLECTIONS.accounts).doc(account.$id));
     }
+    transferIds.forEach((id) => refs.push(db.collection(COLLECTIONS.transactions).doc(id)));
     const wallet = await db.collection(COLLECTIONS.walletTransactions).where('userId', '==', userId).get();
     refs.push(...wallet.docs.map((d) => d.ref));
     refs.push(userRef); // profile last, so a partial failure can be retried
@@ -170,7 +162,7 @@ export const deleteUserAccount = async (userId: string) => {
       await batch.commit();
     }
 
-    // 3. The login.
+    // The login.
     await adminAuth().deleteUser(userId);
 
     clearSessionCookie();
@@ -178,25 +170,6 @@ export const deleteUserAccount = async (userId: string) => {
     return { success: true };
   } catch (error) {
     console.error('Error deleting account:', error);
-    throw error;
-  }
-};
-
-export const unlinkBankAccount = async (userId: string, bankDocumentId: string) => {
-  try {
-    await requireSelf(userId);
-
-    const ref = adminDb().collection(COLLECTIONS.banks).doc(bankDocumentId);
-    const bankDoc = toDoc<{ userId?: string }>(await ref.get());
-    if (!bankDoc || bankDoc.userId !== userId) {
-      throw new Error('Bank account not found or unauthorized');
-    }
-
-    await ref.delete();
-
-    return { success: true };
-  } catch (error) {
-    console.error('Error unlinking bank account:', error);
     throw error;
   }
 };

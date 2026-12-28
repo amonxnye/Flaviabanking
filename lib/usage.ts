@@ -18,9 +18,9 @@ export async function countTransfersThisMonth(uid: string): Promise<number> {
 }
 
 export interface SetupProgress {
-  linkedBank: boolean;
+  accountCount: number;
   collectedPayment: boolean;
-  sentTransfer: boolean;
+  recordedTransfer: boolean;
 }
 
 /**
@@ -28,7 +28,7 @@ export interface SetupProgress {
  * from real data, so the checklist on Home can never claim a step that did
  * not happen. Callers must authenticate the user first.
  */
-export async function getSetupProgress(uid: string, totalBanks: number): Promise<SetupProgress> {
+export async function getSetupProgress(uid: string, accountCount: number): Promise<SetupProgress> {
   const db = adminDb();
   try {
     const [collected, sent] = await Promise.all([
@@ -39,10 +39,10 @@ export async function getSetupProgress(uid: string, totalBanks: number): Promise
         .get(),
       db.collection(COLLECTIONS.transactions).where("senderId", "==", uid).limit(1).get(),
     ]);
-    return { linkedBank: totalBanks > 0, collectedPayment: !collected.empty, sentTransfer: !sent.empty };
+    return { accountCount, collectedPayment: !collected.empty, recordedTransfer: !sent.empty };
   } catch (error) {
     console.error("Failed to load setup progress:", error);
     // Unknown is shown as "not done yet": the user still sees a next step.
-    return { linkedBank: totalBanks > 0, collectedPayment: false, sentTransfer: false };
+    return { accountCount, collectedPayment: false, recordedTransfer: false };
   }
 }

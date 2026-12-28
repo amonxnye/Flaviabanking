@@ -1,11 +1,9 @@
-import crypto from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeFirestore } from "./fake-firestore";
 
 const h = vi.hoisted(() => ({
   db: null as unknown as FakeFirestore,
   verifySessionCookie: vi.fn(),
-  getDwollaTransferStatus: vi.fn(),
   createAuditLog: vi.fn(),
   resolveAction: vi.fn(),
 }));
@@ -15,7 +13,6 @@ vi.mock("@/lib/firebase/admin", async () =>
   (await import("./fake-firestore")).fakeAdminModule(() => h.db, () => ({ verifySessionCookie: h.verifySessionCookie }))
 );
 vi.mock("@/lib/audit", () => ({ createAuditLog: h.createAuditLog }));
-vi.mock("@/lib/actions/dwolla.actions", () => ({ getDwollaTransferStatus: h.getDwollaTransferStatus }));
 vi.mock("@/lib/actions/user.actions", () => ({ getLoggedInUser: async () => ({ $id: "alice" }) }));
 vi.mock("@/lib/agentstudio/client", async (orig) => ({
   ...(await orig<typeof import("@/lib/agentstudio/client")>()),
@@ -24,8 +21,6 @@ vi.mock("@/lib/agentstudio/client", async (orig) => ({
 }));
 
 import { getSessionUid } from "@/lib/session";
-import { refreshPendingTransfers, syncTransferByUrl } from "@/lib/transfers";
-import { isValidDwollaSignature } from "@/lib/webhook-signature";
 import { resolveAssistantAction } from "@/lib/actions/assistant.actions";
 import { signConversation } from "@/lib/agentstudio/security";
 import { StudioError } from "@/lib/agentstudio/client";
@@ -45,45 +40,6 @@ describe("session (D27)", () => {
   it("treats a revoked cookie as signed out", async () => {
     h.verifySessionCookie.mockRejectedValue(Object.assign(new Error("revoked"), { code: "auth/session-cookie-revoked" }));
     expect(await getSessionUid()).toBeNull();
-  });
-});
-
-describe("transfer status sync (D3)", () => {
-  const url = "https://dwolla/transfers/T1";
-
-  it("stores Dwolla's status and writes the audit entry", async () => {
-    h.db.col("transactions").set("tx1", { senderId: "alice", status: "pending", dwollaTransferUrl: url });
-    h.getDwollaTransferStatus.mockResolvedValue("failed");
-
-    expect(await syncTransferByUrl(url)).toBe("failed");
-    expect(h.db.col("transactions").get("tx1")?.status).toBe("failed");
-    expect(h.createAuditLog).toHaveBeenCalledWith(expect.objectContaining({ action: "transfer.fail", resourceId: "tx1" }));
-  });
-
-  it("does not change a finished transfer", async () => {
-    h.db.col("transactions").set("tx1", { senderId: "alice", status: "processed", dwollaTransferUrl: url });
-    h.getDwollaTransferStatus.mockResolvedValue("pending");
-    await syncTransferByUrl(url);
-    expect(h.db.col("transactions").get("tx1")?.status).toBe("processed");
-  });
-
-  it("re-checks stale pending transfers on page load", async () => {
-    h.db.col("transactions").set("tx1", { senderId: "alice", status: "pending", dwollaTransferUrl: url });
-    h.getDwollaTransferStatus.mockResolvedValue("processed");
-    const old = new Date(Date.now() - 5 * 60_000).toISOString();
-    const docs = await refreshPendingTransfers([{ $id: "tx1", $createdAt: old, senderId: "alice", status: "pending", dwollaTransferUrl: url }]);
-    expect(docs[0].status).toBe("processed");
-    expect(h.createAuditLog).toHaveBeenCalledWith(expect.objectContaining({ action: "transfer.complete" }));
-  });
-});
-
-describe("Dwolla webhook signature", () => {
-  it("accepts only bodies signed with the secret", () => {
-    const body = '{"topic":"transfer_completed"}';
-    const sig = crypto.createHmac("sha256", "s3cret").update(body).digest("hex");
-    expect(isValidDwollaSignature(body, sig, "s3cret")).toBe(true);
-    expect(isValidDwollaSignature(body + " ", sig, "s3cret")).toBe(false);
-    expect(isValidDwollaSignature(body, sig, undefined)).toBe(false);
   });
 });
 

@@ -6,7 +6,6 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import Footer from './Footer'
 import Logo from './Logo'
-import PlaidLink from './PlaidLink'
 
 const Sidebar = ({ user }: SiderbarProps) => {
   const pathname = usePathname();
@@ -34,8 +33,6 @@ const Sidebar = ({ user }: SiderbarProps) => {
               </Link>
             )
           })}
-
-          <PlaidLink user={user} />
         </nav>
       </div>
 

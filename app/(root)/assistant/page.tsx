@@ -15,7 +15,7 @@ const Assistant = async () => {
     <section className="page">
       <HeaderBox
         title="Assistant"
-        subtext="Ask about your wallet, collections and linked accounts"
+        subtext="Ask about your accounts, wallet and collections"
       />
       <div className="max-w-3xl">
         {isAssistantConfigured() ? (

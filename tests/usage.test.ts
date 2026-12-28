@@ -14,9 +14,9 @@ beforeEach(() => {
 describe("getSetupProgress", () => {
   it("marks only account creation as done for a new user", async () => {
     expect(await getSetupProgress("alice", 0)).toEqual({
-      linkedBank: false,
+      accountCount: 0,
       collectedPayment: false,
-      sentTransfer: false,
+      recordedTransfer: false,
     });
   });
 
@@ -27,19 +27,19 @@ describe("getSetupProgress", () => {
 
     await wallet.add({ userId: "alice", status: "Success", amount: 1000 });
     expect(await getSetupProgress("alice", 1)).toEqual({
-      linkedBank: true,
+      accountCount: 1,
       collectedPayment: true,
-      sentTransfer: false,
+      recordedTransfer: false,
     });
   });
 
-  it("counts a transfer the user sent, not one they received", async () => {
+  it("counts a transfer the user recorded, not one recorded by someone else", async () => {
     const transfers = h.db.collection("transactions");
     await transfers.add({ senderId: "bob", receiverId: "alice", status: "pending" });
-    expect((await getSetupProgress("alice", 1)).sentTransfer).toBe(false);
+    expect((await getSetupProgress("alice", 1)).recordedTransfer).toBe(false);
 
     await transfers.add({ senderId: "alice", receiverId: "bob", status: "pending" });
-    expect((await getSetupProgress("alice", 1)).sentTransfer).toBe(true);
+    expect((await getSetupProgress("alice", 1)).recordedTransfer).toBe(true);
   });
 });
 

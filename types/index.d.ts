@@ -10,12 +10,8 @@ declare type SearchParamProps = {
 declare type SignUpParams = {
   firstName: string;
   lastName: string;
-  address1: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  dateOfBirth: string;
-  ssn: string;
+  /** Business or firm name, when a company opens the account. */
+  organization?: string;
   email: string;
   password: string;
 };
@@ -29,17 +25,15 @@ declare type User = {
   $id: string;
   email: string;
   userId: string;
-  dwollaCustomerUrl: string;
-  dwollaCustomerId: string;
   firstName: string;
   lastName: string;
   name: string;
-  address1: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  dateOfBirth: string;
-  ssn: string;
+  organization?: string;
+  address1?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  dateOfBirth?: string;
 };
 
 declare type NewUserParams = {
@@ -49,18 +43,23 @@ declare type NewUserParams = {
   password: string;
 };
 
+/** A manually managed financial-institution account (Firestore `accounts`). */
 declare type Account = {
   id: string;
-  availableBalance: number;
-  currentBalance: number;
-  officialName: string;
-  mask: string;
-  institutionId: string;
+  userId: string;
   name: string;
+  /** Whose account this is: a client's name, or empty for the user's own. */
+  holder: string;
+  institution: string;
   type: string;
   subtype: string;
-  appwriteItemId: string;
-  shareableId: string;
+  /** Last 4 digits of the account number, if given. */
+  mask: string;
+  /** ISO 4217 code, e.g. UGX. */
+  currency: string;
+  currentBalance: number;
+  availableBalance: number;
+  $createdAt?: string;
 };
 
 declare type Transaction = {
@@ -76,22 +75,12 @@ declare type Transaction = {
   date: string;
   image: string;
   $createdAt: string;
-  /** Stored Dwolla status for transfers made in this app. */
+  /** Stored status of a transfer made in this app. */
   status?: string;
   transferStatus?: string;
   channel: string;
   senderBankId: string;
   receiverBankId: string;
-};
-
-declare type Bank = {
-  $id: string;
-  accountId: string;
-  bankId: string;
-  accessToken: string;
-  fundingSourceUrl: string;
-  userId: string;
-  shareableId: string;
 };
 
 declare type AccountTypes =
@@ -114,40 +103,14 @@ declare type Receiver = {
   lastName: string;
 };
 
-declare type TransferParams = {
-  sourceFundingSourceUrl: string;
-  destinationFundingSourceUrl: string;
-  amount: string;
-};
-
-declare type AddFundingSourceParams = {
-  dwollaCustomerId: string;
-  processorToken: string;
-  bankName: string;
-};
-
-declare type NewDwollaCustomerParams = {
-  firstName: string;
-  lastName: string;
-  email: string;
-  type: string;
-  address1: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  dateOfBirth: string;
-  ssn: string;
-};
-
 declare interface CreditCardProps {
   account: Account;
   userName: string;
-  showBalance?: boolean;
 }
 
 declare interface BankInfoProps {
   account: Account;
-  appwriteItemId?: string;
+  accountId?: string;
   type: "full" | "card";
 }
 
@@ -175,12 +138,6 @@ declare interface PaginationProps {
   totalPages: number;
 }
 
-declare interface PlaidLinkProps {
-  user: User;
-  variant?: "primary" | "ghost";
-  dwollaCustomerId?: string;
-}
-
 // declare type User = sdk.Models.Document & {
 //   accountId: string;
 //   email: string;
@@ -197,18 +154,21 @@ declare interface AuthFormProps {
 declare interface BankDropdownProps {
   accounts: Account[];
   setValue?: UseFormSetValue<any>;
+  /** Form field written on change (default "senderBank"). */
+  fieldName?: string;
   otherStyles?: string;
 }
 
 declare interface BankTabItemProps {
   account: Account;
-  appwriteItemId?: string;
+  accountId?: string;
 }
 
 declare interface TotalBalanceBoxProps {
   accounts: Account[];
   totalBanks: number;
   totalCurrentBalance: number;
+  currency?: string;
 }
 
 declare interface FooterProps {
@@ -219,7 +179,7 @@ declare interface FooterProps {
 declare interface RightSidebarProps {
   user: User;
   transactions: Transaction[];
-  banks: Bank[] & Account[];
+  accounts: Account[];
 }
 
 declare interface SiderbarProps {
@@ -229,7 +189,7 @@ declare interface SiderbarProps {
 declare interface RecentTransactionsProps {
   accounts: Account[];
   transactions: Transaction[];
-  appwriteItemId: string;
+  accountId: string;
   page: number;
 }
 
@@ -244,6 +204,7 @@ declare interface CategoryBadgeProps {
 
 declare interface TransactionTableProps {
   transactions: Transaction[];
+  currency?: string;
 }
 
 declare interface CategoryProps {
@@ -264,30 +225,23 @@ declare interface getAccountsProps {
 }
 
 declare interface getAccountProps {
-  appwriteItemId: string;
+  accountId: string;
 }
 
-declare interface getInstitutionProps {
-  institutionId: string;
+/** Internal transfer between two of the signed-in user's accounts. */
+declare interface CreateTransactionProps {
+  name: string;
+  amount: string;
+  senderBankId: string;
+  receiverBankId: string;
 }
 
-declare interface getTransactionsProps {
-  accessToken: string;
-}
-
-declare interface CreateFundingSourceOptions {
-  customerId: string; // Dwolla Customer ID
-  fundingSourceName: string; // Dwolla Funding Source Name
-  plaidToken: string; // Plaid Account Processor Token
-  _links: object; // Dwolla On Demand Authorization Link
-}
-
-declare interface getTransactionsByBankIdProps {
-  bankId: string;
+declare interface getTransactionsByAccountIdProps {
+  accountId: string;
 }
 
 declare interface signInProps {
-  /** Firebase ID token obtained in the browser after signInWithEmailAndPassword. */
+  /** Firebase ID token obtained in the browser after a Firebase Auth sign-in. */
   idToken: string;
 }
 
@@ -295,23 +249,6 @@ declare interface signInProps {
 declare type CompleteSignUpParams = Omit<SignUpParams, "password"> & { idToken: string };
 
 declare interface getUserInfoProps {
-  userId: string;
-}
-
-declare interface exchangePublicTokenProps {
-  publicToken: string;
-}
-
-declare interface createBankAccountProps {
-  accessToken: string;
-  userId: string;
-  accountId: string;
-  bankId: string;
-  fundingSourceUrl: string;
-  shareableId: string;
-}
-
-declare interface getBanksProps {
   userId: string;
 }
 
@@ -351,6 +288,8 @@ declare interface PricingCardProps {
 }
 
 declare interface UsageDashboardProps {
-  connectedBanks: number;
+  accountCount: number;
+  /** null when the count could not be read. */
+  transfersThisMonth: number | null;
   currentPlan: string;
 }

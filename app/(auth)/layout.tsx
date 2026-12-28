@@ -1,11 +1,11 @@
 import { CardFace } from "@/components/BankCard";
 import TotalBalanceBox from "@/components/TotalBalanceBox";
 
-// A static preview of the product: the balance across linked banks and one card.
+// A static preview of the product: the balance across your accounts and one card.
 const previewAccounts = [
-  { id: "p1", name: "Chase Business Checking", currentBalance: 18452.36 },
-  { id: "p2", name: "Bank of America Savings", currentBalance: 6210.5 },
-  { id: "p3", name: "Wells Fargo Credit", currentBalance: 1284.12 },
+  { id: "p1", name: "Stanbic business current", currency: "UGX", currentBalance: 18452000 },
+  { id: "p2", name: "Centenary savings", currency: "UGX", currentBalance: 6210500 },
+  { id: "p3", name: "Cash float", currency: "UGX", currentBalance: 1284000 },
 ] as Account[];
 
 export default function RootLayout({
@@ -24,13 +24,15 @@ export default function RootLayout({
             <TotalBalanceBox
               accounts={previewAccounts}
               totalBanks={3}
-              totalCurrentBalance={25946.98}
+              totalCurrentBalance={25946500}
+              currency="UGX"
             />
           </div>
           <CardFace
-            name="Chase Business Checking"
-            subtype="checking"
-            balance={18452.36}
+            name="Stanbic business current"
+            institution="Stanbic Bank"
+            balance={18452000}
+            currency="UGX"
             holder="Amara Nakato"
             mask="4821"
             className="-mt-6 ml-10 max-w-[320px]"

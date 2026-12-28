@@ -3,7 +3,7 @@ import HeaderBox from '@/components/HeaderBox'
 import RecentTransactions from '@/components/RecentTransactions';
 import RightSidebar from '@/components/RightSidebar';
 import TotalBalanceBox from '@/components/TotalBalanceBox';
-import { getAccount, getAccounts } from '@/lib/actions/bank.actions';
+import { getAccount, getAccounts } from '@/lib/actions/account.actions';
 import { getLoggedInUser } from '@/lib/actions/user.actions';
 import { getSetupProgress } from '@/lib/usage';
 
@@ -19,10 +19,10 @@ const Home = async ({ searchParams: { id, page } }: SearchParamProps) => {
   if(!accounts) return null;
   
   const accountsData = accounts?.data;
-  const appwriteItemId = (id as string) || accountsData[0]?.appwriteItemId;
+  const accountId = (id as string) || accountsData[0]?.id;
 
   const [account, progress] = await Promise.all([
-    appwriteItemId ? getAccount({ appwriteItemId }) : null,
+    accountId ? getAccount({ accountId }) : null,
     getSetupProgress(loggedIn.$id, accountsData.length),
   ]);
 
@@ -32,23 +32,24 @@ const Home = async ({ searchParams: { id, page } }: SearchParamProps) => {
         <header className="flex flex-col gap-6">
           <HeaderBox 
             title="Overview"
-            subtext="Balances and recent activity across your linked banks"
+            subtext="Balances and recent activity across your accounts"
           />
 
           <TotalBalanceBox 
             accounts={accountsData}
             totalBanks={accounts?.totalBanks}
             totalCurrentBalance={accounts?.totalCurrentBalance}
+            currency={accounts?.currency}
           />
         </header>
 
-        <GettingStarted user={loggedIn} progress={progress} />
+        <GettingStarted progress={progress} />
 
         {accountsData.length > 0 && (
           <RecentTransactions 
             accounts={accountsData}
             transactions={account?.transactions}
-            appwriteItemId={appwriteItemId}
+            accountId={accountId}
             page={currentPage}
           />
         )}
@@ -57,7 +58,7 @@ const Home = async ({ searchParams: { id, page } }: SearchParamProps) => {
       <RightSidebar 
         user={loggedIn}
         transactions={account?.transactions}
-        banks={accountsData?.slice(0, 2)}
+        accounts={accountsData?.slice(0, 2)}
       />
     </section>
   )

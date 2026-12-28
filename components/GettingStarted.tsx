@@ -3,15 +3,13 @@ import Link from 'next/link';
 
 import { cn } from '@/lib/utils';
 import type { SetupProgress } from '@/lib/usage';
-import PlaidLink from './PlaidLink';
 
 interface GettingStartedProps {
-  user: User;
   progress: SetupProgress;
 }
 
 // The path from a new account to first value. Shown on Home until every step is done.
-const GettingStarted = ({ user, progress }: GettingStartedProps) => {
+const GettingStarted = ({ progress }: GettingStartedProps) => {
   const steps = [
     {
       title: 'Create your account',
@@ -19,10 +17,10 @@ const GettingStarted = ({ user, progress }: GettingStartedProps) => {
       done: true,
     },
     {
-      title: 'Link your first bank',
-      detail: 'See every balance in one place. Linking takes about a minute through Plaid.',
-      done: progress.linkedBank,
-      action: <PlaidLink user={user} variant="primary" />,
+      title: 'Add your first account',
+      detail: 'Add a bank account, mobile money line or cash float with its current balance.',
+      done: progress.accountCount > 0,
+      action: <Link href="/my-banks" className="btn-primary">Add an account</Link>,
     },
     {
       title: 'Try mobile money on your own phone',
@@ -31,13 +29,13 @@ const GettingStarted = ({ user, progress }: GettingStartedProps) => {
       action: <Link href="/wallet" className="btn-secondary">Try a test payment</Link>,
     },
     {
-      title: 'Send your first transfer',
-      detail: progress.linkedBank
-        ? 'Pay another Horizon user from a linked bank with their shareable ID.'
-        : 'Link a bank first. Then you can pay another Horizon user from it.',
-      done: progress.sentTransfer,
-      action: progress.linkedBank
-        ? <Link href="/payment-transfer" className="btn-secondary">Send a transfer</Link>
+      title: 'Record your first transfer',
+      detail: progress.accountCount >= 2
+        ? 'Move money between two of your accounts, for example from the cash float to the bank.'
+        : 'Add a second account first. Then record money moved between them.',
+      done: progress.recordedTransfer,
+      action: progress.accountCount >= 2
+        ? <Link href="/payment-transfer" className="btn-secondary">Record a transfer</Link>
         : null,
     },
   ];

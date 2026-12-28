@@ -25,10 +25,11 @@ import {
 const profileSchema = z.object({
   firstName: z.string().min(2, 'At least 2 characters').max(50).regex(/^[a-zA-Z\s'-]+$/, 'Invalid characters'),
   lastName: z.string().min(2, 'At least 2 characters').max(50).regex(/^[a-zA-Z\s'-]+$/, 'Invalid characters'),
-  address1: z.string().min(5, 'At least 5 characters').max(100),
-  city: z.string().min(2).max(50),
-  state: z.string().length(2, 'Use 2-letter code').regex(/^[A-Z]{2}$/, 'Must be uppercase'),
-  postalCode: z.string().regex(/^\d{5}(-\d{4})?$/, 'Invalid postal code'),
+  organization: z.string().max(100, 'Too long'),
+  address1: z.string().max(100, 'Too long'),
+  city: z.string().max(50, 'Too long'),
+  state: z.string().max(50, 'Too long'),
+  postalCode: z.string().max(20, 'Too long'),
 });
 
 const SettingsForm = ({ user }: { user: User }) => {
@@ -44,6 +45,7 @@ const SettingsForm = ({ user }: { user: User }) => {
     defaultValues: {
       firstName: user.firstName || '',
       lastName: user.lastName || '',
+      organization: user.organization || '',
       address1: user.address1 || '',
       city: user.city || '',
       state: user.state || '',
@@ -143,7 +145,7 @@ const SettingsForm = ({ user }: { user: User }) => {
         <section className="card flex flex-col gap-6 p-6">
           <div className="flex flex-col gap-1">
             <h2 className={sectionTitle}>Profile</h2>
-            <p className={sectionText}>Your email and SSN cannot be changed here</p>
+            <p className={sectionText}>Your email cannot be changed here</p>
           </div>
 
           <div className="flex flex-col gap-1 rounded-lg bg-subtle px-4 py-3">
@@ -170,9 +172,17 @@ const SettingsForm = ({ user }: { user: User }) => {
                 )} />
               </div>
 
+              <FormField control={form.control} name="organization" render={({ field }) => (
+                  <FormItem className="flex flex-col gap-2 space-y-0">
+                    <FormLabel className="form-label">Business name (optional)</FormLabel>
+                    <FormControl><Input className="input-class" {...field} placeholder="Leave empty for a personal account" /></FormControl>
+                    <FormMessage className="form-message" />
+                  </FormItem>
+              )} />
+
               <FormField control={form.control} name="address1" render={({ field }) => (
                   <FormItem className="flex flex-col gap-2 space-y-0">
-                    <FormLabel className="form-label">Address</FormLabel>
+                    <FormLabel className="form-label">Address (optional)</FormLabel>
                     <FormControl><Input className="input-class" {...field} /></FormControl>
                     <FormMessage className="form-message" />
                   </FormItem>
@@ -180,7 +190,7 @@ const SettingsForm = ({ user }: { user: User }) => {
 
               <FormField control={form.control} name="city" render={({ field }) => (
                   <FormItem className="flex flex-col gap-2 space-y-0">
-                    <FormLabel className="form-label">City</FormLabel>
+                    <FormLabel className="form-label">City (optional)</FormLabel>
                     <FormControl><Input className="input-class" {...field} /></FormControl>
                     <FormMessage className="form-message" />
                   </FormItem>
@@ -189,15 +199,15 @@ const SettingsForm = ({ user }: { user: User }) => {
               <div className="flex gap-4">
                 <FormField control={form.control} name="state" render={({ field }) => (
                   <FormItem className="flex-1 flex flex-col gap-2 space-y-0">
-                    <FormLabel className="form-label">State</FormLabel>
-                    <FormControl><Input className="input-class" {...field} placeholder="NY" /></FormControl>
+                    <FormLabel className="form-label">Region or state (optional)</FormLabel>
+                    <FormControl><Input className="input-class" {...field} placeholder="Central" /></FormControl>
                     <FormMessage className="form-message" />
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="postalCode" render={({ field }) => (
                   <FormItem className="flex-1 flex flex-col gap-2 space-y-0">
-                    <FormLabel className="form-label">Postal code</FormLabel>
-                    <FormControl><Input className="input-class" {...field} placeholder="10001" /></FormControl>
+                    <FormLabel className="form-label">Postal code (optional)</FormLabel>
+                    <FormControl><Input className="input-class" {...field} /></FormControl>
                     <FormMessage className="form-message" />
                   </FormItem>
                 )} />
@@ -220,7 +230,7 @@ const SettingsForm = ({ user }: { user: User }) => {
           <div className="flex flex-col gap-3 p-6">
             <h2 className={sectionTitle}>Export your data</h2>
             <p className={sectionText}>
-              Download a copy of your personal data, connected bank details and transaction history.
+              Download a copy of your personal data, accounts and transaction history.
               This is your right under GDPR Article 20 (data portability).
             </p>
             <Button onClick={handleExport} disabled={isLoading} variant="outline" className="btn-secondary h-10 w-fit">
@@ -234,16 +244,15 @@ const SettingsForm = ({ user }: { user: User }) => {
             <h2 className={sectionTitle}>Data retention</h2>
             <p className={sectionText}>
               Profile data is kept while your account is active. When you delete your account
-              we keep only security audit logs and transfers that other customers sent to you,
-              because those records also belong to them.
+              we keep only security audit logs.
             </p>
           </div>
 
           <div className="flex flex-col gap-1 p-6">
             <h2 className={sectionTitle}>Third-party services</h2>
             <p className={sectionText}>
-              Horizon shares data with Plaid (bank account access) and Dwolla (payment processing)
-              to provide its banking features. No data is sold to third parties.
+              Horizon stores your data in Firebase (Google Cloud) and, if you use the wallet, shares
+              payer phone numbers with ioTec Pay to process mobile-money collections. No data is sold to third parties.
             </p>
           </div>
         </section>
@@ -254,9 +263,9 @@ const SettingsForm = ({ user }: { user: User }) => {
           <div className="flex flex-col gap-1">
             <h2 className={sectionTitle}>Delete account</h2>
             <p className={sectionText}>
-              This is permanent and cannot be undone. We delete your profile, connected bank
-              accounts, wallet history and the transfers you sent. We keep security audit logs
-              and transfers that other customers sent to you.
+              This is permanent and cannot be undone. We delete your profile, your
+              accounts, the transfers between them, and your wallet history. We keep security
+              audit logs.
             </p>
           </div>
 

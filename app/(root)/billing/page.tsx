@@ -1,7 +1,7 @@
 import HeaderBox from '@/components/HeaderBox';
 import PricingCards from '@/components/PricingCards';
 import UsageDashboard from '@/components/UsageDashboard';
-import { getAccounts } from '@/lib/actions/bank.actions';
+import { getAccounts } from '@/lib/actions/account.actions';
 import { getLoggedInUser } from '@/lib/actions/user.actions';
 import { countTransfersThisMonth } from '@/lib/usage';
 
@@ -23,7 +23,7 @@ const Billing = async () => {
       />
 
       <UsageDashboard
-        connectedBanks={accounts?.totalBanks || 0}
+        accountCount={accounts?.totalBanks || 0}
         transfersThisMonth={transfersThisMonth}
         currentPlan={currentPlan}
       />

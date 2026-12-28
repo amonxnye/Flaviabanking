@@ -17,7 +17,7 @@ const CategoryBadge = ({ category }: CategoryBadgeProps) => (
   </span>
 )
 
-const TransactionsTable = ({ transactions, compact = false }: TransactionTableProps & { compact?: boolean }) => {
+const TransactionsTable = ({ transactions, currency, compact = false }: TransactionTableProps & { compact?: boolean }) => {
   return (
     <div className="card overflow-hidden">
       <Table aria-label="Transaction history">
@@ -42,7 +42,7 @@ const TransactionsTable = ({ transactions, compact = false }: TransactionTablePr
           {(transactions || []).map((t: Transaction) => {
             const status = displayStatus(t)
             const isNegative = t.type === 'debit' || t.amount < 0;
-            const amount = formatAmount(Math.abs(t.amount))
+            const amount = formatAmount(Math.abs(t.amount), currency)
 
             return (
               <TableRow key={t.id} className="h-14 border-line hover:bg-subtle/60">

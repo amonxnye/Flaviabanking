@@ -12,14 +12,16 @@ import CustomInput from './CustomInput';
 import { authFormSchema } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { signIn, signUp } from '@/lib/actions/user.actions';
-import PlaidLink from './PlaidLink';
+import Image from 'next/image';
+import { signIn, signInWithProvider, signUp } from '@/lib/actions/user.actions';
 import Logo from './Logo';
 import { getFirebaseAuth } from '@/lib/firebase/client';
 import {
+  GoogleAuthProvider,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
 } from 'firebase/auth';
 
@@ -42,7 +44,14 @@ const friendlyAuthError = (error: unknown): string => {
       return 'Network error. Check your connection and try again.';
     case 'auth/operation-not-allowed':
     case 'auth/configuration-not-found':
-      return 'Email/password sign-in is not enabled for this app yet.';
+      return 'This sign-in method is not enabled for this app yet.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorised for Google sign-in yet.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Google sign-in was cancelled.';
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google sign-in window. Allow pop-ups and try again.';
     default:
       return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
   }
@@ -50,7 +59,6 @@ const friendlyAuthError = (error: unknown): string => {
 
 const AuthForm = ({ type }: { type: string }) => {
   const router = useRouter();
-  const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [resetNotice, setResetNotice] = useState('');
@@ -95,12 +103,7 @@ const AuthForm = ({ type }: { type: string }) => {
           const userData = {
             firstName: data.firstName!,
             lastName: data.lastName!,
-            address1: data.address1!,
-            city: data.city!,
-            state: data.state!,
-            postalCode: data.postalCode!,
-            dateOfBirth: data.dateOfBirth!,
-            ssn: data.ssn!,
+            organization: data.organization || '',
             email: data.email,
             idToken,
           }
@@ -113,7 +116,7 @@ const AuthForm = ({ type }: { type: string }) => {
             return;
           }
 
-          setUser(newUser);
+          if (newUser) router.push('/')
         }
 
         if(type === 'sign-in') {
@@ -158,12 +161,37 @@ const AuthForm = ({ type }: { type: string }) => {
     setResetNotice(`If ${email} has an account, we sent it a link to reset the password. Check your inbox.`);
   };
 
-  const title = user ? 'Link a bank' : type === 'sign-in' ? 'Sign in' : 'Create your account';
-  const subtitle = user
-    ? 'Connect your first bank to see balances and send transfers'
-    : type === 'sign-in'
-      ? 'Use the email and password for your Horizon account'
-      : 'We use these details to verify you for bank transfers';
+  const title = type === 'sign-in' ? 'Sign in' : 'Create your account';
+  const subtitle = type === 'sign-in'
+    ? 'Use the email and password for your Horizon account'
+    : 'Free to start. You can add your accounts after this step.';
+
+    // Google: works for both sign-in and sign-up — a first-time Google user
+    // gets a profile created from their Google name and email.
+    const onGoogle = async () => {
+      setIsLoading(true);
+      setErrorMessage('');
+
+      try {
+        const auth = getFirebaseAuth();
+        const credential = await signInWithPopup(auth, new GoogleAuthProvider());
+        const idToken = await credential.user.getIdToken();
+
+        const response = await signInWithProvider({ idToken });
+        await signOut(auth);
+
+        if (response?.error) {
+          setErrorMessage(response.error);
+          return;
+        }
+
+        router.push('/');
+      } catch (error) {
+        setErrorMessage(friendlyAuthError(error));
+      } finally {
+        setIsLoading(false);
+      }
+    }
 
   return (
     <section className="auth-form">
@@ -177,13 +205,7 @@ const AuthForm = ({ type }: { type: string }) => {
           <p className="text-14 text-ink-2">{subtitle}</p>
         </div>
       </header>
-      {user ? (
-        <div className="flex flex-col gap-4">
-          <PlaidLink user={user} variant="primary" />
-          <Link href="/" className="form-link text-center">Skip for now and go to Home</Link>
-        </div>
-      ): (
-        <>
+      <>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
               {type === 'sign-up' && (
@@ -192,22 +214,13 @@ const AuthForm = ({ type }: { type: string }) => {
                     <CustomInput control={form.control} name='firstName' label="First name" placeholder='Amara' />
                     <CustomInput control={form.control} name='lastName' label="Last name" placeholder='Nakato' />
                   </div>
-                  <CustomInput control={form.control} name='address1' label="Address" placeholder='Street and number' />
-                  <CustomInput control={form.control} name='city' label="City" placeholder='New York' />
-                  <div className="flex gap-4">
-                    <CustomInput control={form.control} name='state' label="State" placeholder='NY' />
-                    <CustomInput control={form.control} name='postalCode' label="Postal code" placeholder='11101' />
-                  </div>
-                  <div className="flex gap-4">
-                    <CustomInput control={form.control} name='dateOfBirth' label="Date of birth" placeholder='YYYY-MM-DD' />
-                    <CustomInput control={form.control} name='ssn' label="SSN, last 4 digits" placeholder='1234' />
-                  </div>
+                  <CustomInput control={form.control} name='organization' label="Business name (optional)" placeholder='Leave empty for a personal account' />
                 </>
               )}
 
               <CustomInput control={form.control} name='email' label="Email" placeholder='name@company.com' />
 
-              <CustomInput control={form.control} name='password' label="Password" placeholder={type === 'sign-in' ? 'Your password' : 'At least 8 characters'} />
+              <CustomInput control={form.control} name='password' label="Password" placeholder={type === 'sign-in' ? 'Your password' : '8+ characters with A-Z, 0-9 and a symbol'} />
 
               {type === 'sign-in' && (
                 <button type="button" onClick={sendReset} className="form-link -mt-2 self-end">
@@ -239,6 +252,22 @@ const AuthForm = ({ type }: { type: string }) => {
             </form>
           </Form>
 
+          <div className="flex items-center gap-3" aria-hidden="true">
+            <div className="h-px flex-1 bg-gray-200" />
+            <span className="text-12 text-ink-3">or</span>
+            <div className="h-px flex-1 bg-gray-200" />
+          </div>
+
+          <Button
+            type="button"
+            disabled={isLoading}
+            onClick={onGoogle}
+            className="btn-secondary w-full gap-3"
+          >
+            <Image src="/icons/google.svg" width={18} height={18} alt="" aria-hidden="true" />
+            Continue with Google
+          </Button>
+
           <footer className="flex justify-center gap-1 text-14">
             <p className="text-ink-2">
               {type === 'sign-in'
@@ -249,8 +278,7 @@ const AuthForm = ({ type }: { type: string }) => {
               {type === 'sign-in' ? 'Create one' : 'Sign in'}
             </Link>
           </footer>
-        </>
-      )}
+      </>
     </section>
   )
 }

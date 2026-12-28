@@ -23,7 +23,7 @@ type Entry =
 const SUGGESTIONS = [
   "What's my wallet balance?",
   'Show my last 5 collections',
-  'What do my linked bank accounts look like?',
+  'What do my accounts look like?',
 ];
 
 const AssistantChat = () => {
