@@ -4,79 +4,61 @@ import { FakeFirestore } from "./fake-firestore";
 const h = vi.hoisted(() => ({
   db: null as unknown as FakeFirestore,
   uid: "alice" as string | null,
-  sync: vi.fn(),
 }));
 
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/firebase/admin", async () => (await import("./fake-firestore")).fakeAdminModule(() => h.db));
 vi.mock("@/lib/session", () => ({ getSessionUid: async () => h.uid }));
-vi.mock("@/lib/transfers", () => ({ refreshPendingTransfers: async (d: unknown[]) => d }));
-vi.mock("@/lib/plaid", () => ({
-  plaidClient: {
-    transactionsSync: h.sync,
-    accountsGet: async () => ({
-      data: {
-        accounts: [{ account_id: "accA", balances: { available: 10, current: 10 }, name: "Checking", mask: "0000", type: "depository", subtype: "checking" }],
-        item: { institution_id: "ins_1" },
-      },
-    }),
-    institutionsGetById: async () => ({ data: { institution: { institution_id: "ins_1" } } }),
-  },
-}));
+vi.mock("@/lib/audit", () => ({ createAuditLog: vi.fn() }));
 
-import { getTransactions } from "@/lib/accounts";
-import { getAccount, getAccounts } from "@/lib/actions/bank.actions";
+import { createAccount, deleteAccount, getAccount, getAccounts } from "@/lib/actions/account.actions";
 
-const page = (ids: string[], hasMore: boolean, next: string) => ({
-  data: {
-    added: ids.map((id) => ({ transaction_id: id, name: id, payment_channel: "online", account_id: "a", amount: 1, pending: false, category: null, date: "2026-01-01", logo_url: null })),
-    has_more: hasMore,
-    next_cursor: next,
-  },
-});
+const newAccount = { name: "Cash box", institution: "Own", type: "depository" as const, currency: "UGX", balance: 50000 };
 
 beforeEach(() => {
   h.db = new FakeFirestore();
-  h.db.col("banks").set("bankA", { userId: "alice", accountId: "accA", accessToken: "tok-A" });
-  h.db.col("banks").set("bankB", { userId: "bob", accountId: "accB", accessToken: "tok-B" });
   h.uid = "alice";
-  h.sync.mockReset();
-});
-
-describe("Plaid transaction sync (D7)", () => {
-  it("passes the cursor, keeps every page, and stops", async () => {
-    h.sync
-      .mockResolvedValueOnce(page(["t1", "t2"], true, "c1"))
-      .mockResolvedValueOnce(page(["t3"], false, "c2"));
-
-    const txns = await getTransactions({ accessToken: "tok" });
-
-    expect(txns.map((t: { id: string }) => t.id)).toEqual(["t1", "t2", "t3"]);
-    expect(h.sync.mock.calls[0][0].cursor).toBeUndefined();
-    expect(h.sync.mock.calls[1][0].cursor).toBe("c1");
-  });
-
-  it("stops after a fixed number of pages even if Plaid keeps saying has_more", async () => {
-    h.sync.mockResolvedValue(page(["x"], true, "c"));
-    await getTransactions({ accessToken: "tok" });
-    expect(h.sync).toHaveBeenCalledTimes(10);
-  });
+  h.db.col("users").set("alice", { planTier: "free" });
+  h.db.col("accounts").set("accA", { userId: "alice", name: "Stanbic", institution: "Stanbic", type: "depository", currency: "UGX", balance: 100000 });
+  h.db.col("accounts").set("accB", { userId: "bob", name: "Bob's", institution: "Centenary", type: "depository", currency: "UGX", balance: 5 });
+  h.db.col("transactions").set("t1", { senderBankId: "accA", receiverBankId: "accA2", amount: "10", name: "Float" });
 });
 
 describe("account access (D2)", () => {
-  it("does not return another user's bank account", async () => {
-    h.sync.mockResolvedValue(page([], false, "c"));
-    const res = await getAccount({ appwriteItemId: "bankB" });
-    expect(res.data).toBeNull();
+  it("lists only the signed-in user's accounts", async () => {
+    const res = await getAccounts({ userId: "alice" });
+    expect(res.data.map((a: Account) => a.id)).toEqual(["accA"]);
+    expect(res.totalCurrentBalance).toBe(100000);
   });
 
-  it("returns the user's own account", async () => {
-    h.sync.mockResolvedValue(page([], false, "c"));
-    const res = await getAccount({ appwriteItemId: "bankA" });
-    expect(res.data?.id).toBe("accA");
+  it("returns nothing when asked for another user's accounts", async () => {
+    expect((await getAccounts({ userId: "bob" })).data).toEqual([]);
   });
 
-  it("does not list another user's accounts", async () => {
-    const res = await getAccounts({ userId: "bob" });
-    expect(res.totalBanks).toBe(0);
+  it("does not read another user's account by id", async () => {
+    expect(await getAccount({ accountId: "accB" })).toEqual({ data: null, transactions: [] });
+  });
+
+  it("shows an owned account's transfers as completed", async () => {
+    const res = await getAccount({ accountId: "accA" });
+    expect(res.transactions[0]).toMatchObject({ id: "t1", type: "debit", transferStatus: "processed" });
+  });
+});
+
+describe("account writes", () => {
+  it("returns an error instead of throwing when signed out", async () => {
+    h.uid = null;
+    expect(await createAccount(newAccount)).toEqual({ error: "Please sign in again." });
+  });
+
+  it("enforces the plan's account limit", async () => {
+    expect(await createAccount(newAccount)).toHaveProperty("id");
+    const res = await createAccount(newAccount);
+    expect(res.error).toMatch(/allows up to 2/);
+  });
+
+  it("cannot delete another user's account", async () => {
+    expect(await deleteAccount("accB")).toEqual({ error: "Account not found." });
+    expect(h.db.col("accounts").has("accB")).toBe(true);
   });
 });
