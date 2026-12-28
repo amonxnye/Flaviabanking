@@ -7,6 +7,7 @@ import { adminDb, COLLECTIONS, serverTimestamp } from "../firebase/admin";
 import { getSessionUid } from "../session";
 import { createAuditLog } from "../audit";
 import { getPlanForUser } from "../plans";
+import { countTransfersThisMonth } from "../usage";
 
 const transferSchema = z.object({
   idempotencyKey: z.string().uuid("Invalid request. Refresh the page and try again."),
@@ -127,17 +128,9 @@ async function checkMonthlyLimit(uid: string): Promise<string | null> {
   const profile = await adminDb().collection(COLLECTIONS.users).doc(uid).get();
   const plan = getPlanForUser(profile.data()?.planTier);
 
-  const monthStart = new Date();
-  monthStart.setUTCDate(1);
-  monthStart.setUTCHours(0, 0, 0, 0);
-  const sentThisMonth = await adminDb()
-    .collection(COLLECTIONS.transactions)
-    .where("senderId", "==", uid)
-    .where("createdAt", ">=", monthStart)
-    .count()
-    .get();
+  const sentThisMonth = await countTransfersThisMonth(uid);
 
-  return sentThisMonth.data().count >= plan.limits.maxTransfersPerMonth
+  return sentThisMonth >= plan.limits.maxTransfersPerMonth
     ? `You've reached your plan's limit of ${plan.limits.maxTransfersPerMonth} transfers this month. Upgrade for more.`
     : null;
 }

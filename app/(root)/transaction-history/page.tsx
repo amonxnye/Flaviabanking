@@ -5,7 +5,8 @@ import { BankDropdown } from '@/components/BankDropdown';
 import { getAccount, getAccounts } from '@/lib/actions/account.actions';
 import { getLoggedInUser } from '@/lib/actions/user.actions';
 import { formatAmount } from '@/lib/utils';
-import React from 'react'
+import { ReceiptText } from 'lucide-react';
+import Link from 'next/link';
 
 const TransactionHistory = async ({ searchParams: { id, page }}:SearchParamProps) => {
   const currentPage = Number(page as string) || 1;
@@ -21,6 +22,25 @@ const TransactionHistory = async ({ searchParams: { id, page }}:SearchParamProps
   const accountsData = accounts?.data;
   const accountId = (id as string) || accountsData[0]?.id;
 
+  if (!accountId) {
+    return (
+      <div className="page">
+        <HeaderBox 
+          title="Transaction history"
+          subtext="Every transfer on one of your accounts"
+        />
+        <div className="card flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+          <ReceiptText size={24} strokeWidth={1.5} className="text-ink-3" aria-hidden="true" />
+          <h2 className="text-16 font-medium text-ink">No accounts yet</h2>
+          <p className="max-w-md text-14 text-ink-2">
+            Add an account and its transfers show up here.
+          </p>
+          <Link href="/my-banks" className="btn-primary">Add an account</Link>
+        </div>
+      </div>
+    )
+  }
+
   const account = await getAccount({ accountId })
 
 
@@ -34,45 +54,44 @@ const currentTransactions = (account?.transactions || []).slice(
   indexOfFirstTransaction, indexOfLastTransaction
 )
   return (
-    <div className="transactions">
-      <div className="transactions-header">
+    <div className="page">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <HeaderBox 
-          title="Transaction History"
-          subtext="See your account details and transactions."
+          title="Transaction history"
+          subtext="Every transfer on one of your accounts"
         />
         {accountsData.length > 1 && (
           <BankDropdown accounts={accountsData} initialId={accountId} />
         )}
       </div>
 
-      <div className="space-y-6">
-        <div className="transactions-account">
-          <div className="flex flex-col gap-2">
-            <h2 className="text-18 font-bold text-white">{account?.data?.name}</h2>
-            <p className="text-14 text-blue-25">
+      <div className="flex flex-col gap-4">
+        <div className="card flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-end">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-16 font-medium text-ink">{account?.data?.name}</h2>
+            <p className="text-13 text-ink-2">
               {account?.data?.institution}
             </p>
-            <p className="text-14 font-semibold tracking-[1.1px] text-white">
-              ●●●● ●●●● ●●●● {account?.data?.mask || '●●●●'}
-            </p>
+            {account?.data?.mask && (
+              <p className="figure text-13 text-ink-3">
+                •••• {account.data.mask}
+              </p>
+            )}
           </div>
           
-          <div className='transactions-account-balance'>
-            <p className="text-14">Current balance</p>
-            <p className="text-24 text-center font-bold">{formatAmount(account?.data?.currentBalance || 0, account?.data?.currency)}</p>
+          <div className="flex flex-col gap-1 sm:items-end">
+            <p className="text-13 text-ink-2">Current balance</p>
+            <p className="figure text-24 font-medium text-ink">{formatAmount(account?.data?.currentBalance || 0, account?.data?.currency)}</p>
           </div>
         </div>
 
-        <section className="flex w-full flex-col gap-6">
-          <TransactionsTable 
-            transactions={currentTransactions}
-          />
-            {totalPages > 1 && (
-              <div className="my-4 w-full">
-                <Pagination totalPages={totalPages} page={currentPage} />
-              </div>
-            )}
-        </section>
+        <TransactionsTable 
+          transactions={currentTransactions}
+          currency={account?.data?.currency}
+        />
+        {totalPages > 1 && (
+          <Pagination totalPages={totalPages} page={currentPage} />
+        )}
       </div>
     </div>
   )

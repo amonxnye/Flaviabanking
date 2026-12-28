@@ -2,7 +2,6 @@ import HeaderBox from '@/components/HeaderBox'
 import ManageAccounts from '@/components/ManageAccounts';
 import { getAccounts } from '@/lib/actions/account.actions';
 import { getLoggedInUser } from '@/lib/actions/user.actions';
-import React from 'react'
 
 const MyBanks = async () => {
   const loggedIn = await getLoggedInUser();
@@ -13,15 +12,13 @@ const MyBanks = async () => {
   })
 
   return (
-    <section className='flex'>
-      <div className="my-banks">
+    <section className="page">
         <HeaderBox 
-          title="My Accounts"
-          subtext="Add and manage the accounts you hold at your financial institutions."
+          title="Accounts"
+          subtext="The accounts you hold at banks, SACCOs and mobile money, and the ones you manage for clients"
         />
 
         <ManageAccounts accounts={accounts?.data || []} userName={loggedIn?.firstName} />
-      </div>
     </section>
   )
 }

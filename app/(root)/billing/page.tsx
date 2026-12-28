@@ -3,33 +3,34 @@ import PricingCards from '@/components/PricingCards';
 import UsageDashboard from '@/components/UsageDashboard';
 import { getAccounts } from '@/lib/actions/account.actions';
 import { getLoggedInUser } from '@/lib/actions/user.actions';
+import { countTransfersThisMonth } from '@/lib/usage';
 
 const Billing = async () => {
   const loggedIn = await getLoggedInUser();
   if (!loggedIn) return null;
 
-  const accounts = await getAccounts({ userId: loggedIn.$id });
+  const [accounts, transfersThisMonth] = await Promise.all([
+    getAccounts({ userId: loggedIn.$id }),
+    countTransfersThisMonth(loggedIn.$id).catch(() => null),
+  ]);
   const currentPlan = loggedIn.planTier || 'free';
 
   return (
-    <section className="billing">
-      <div className="mx-auto max-w-5xl w-full p-6">
-        <HeaderBox
-          title="Billing & Plans"
-          subtext="Manage your subscription and view usage."
-        />
+    <section className="page">
+      <HeaderBox
+        title="Billing and plans"
+        subtext="Your plan and what you have used of it"
+      />
 
-        <div className="mt-8 space-y-10">
-          <UsageDashboard
-            accountCount={accounts?.totalBanks || 0}
-            currentPlan={currentPlan}
-          />
+      <UsageDashboard
+        accountCount={accounts?.totalBanks || 0}
+        transfersThisMonth={transfersThisMonth}
+        currentPlan={currentPlan}
+      />
 
-          <div>
-            <h2 className="text-xl font-semibold text-gray-900 mb-6">Available Plans</h2>
-            <PricingCards currentPlan={currentPlan} />
-          </div>
-        </div>
+      <div className="flex flex-col gap-4">
+        <h2 className="text-20 font-medium text-ink">Available plans</h2>
+        <PricingCards currentPlan={currentPlan} />
       </div>
     </section>
   );

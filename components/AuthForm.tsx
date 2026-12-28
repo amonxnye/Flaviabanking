@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image'
 import Link from 'next/link'
 import React, { useState } from 'react'
 
@@ -13,11 +12,14 @@ import CustomInput from './CustomInput';
 import { authFormSchema } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { signIn, signInWithProvider, signUp } from '@/lib/actions/user.actions';
+import Logo from './Logo';
 import { getFirebaseAuth } from '@/lib/firebase/client';
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -59,6 +61,7 @@ const AuthForm = ({ type }: { type: string }) => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [resetNotice, setResetNotice] = useState('');
 
   const formSchema = authFormSchema(type);
 
@@ -137,6 +140,32 @@ const AuthForm = ({ type }: { type: string }) => {
       }
     }
 
+  // Firebase emails a one-time reset link. The reply is the same whether or
+  // not the email has an account, so the form cannot be used to find accounts.
+  const sendReset = async () => {
+    const email = form.getValues('email');
+    if (!z.string().email().safeParse(email).success) {
+      form.setError('email', { message: 'Enter your email, then press Forgot password' });
+      return;
+    }
+    setErrorMessage('');
+    setResetNotice('');
+    try {
+      await sendPasswordResetEmail(getFirebaseAuth(), email);
+    } catch (error) {
+      if ((error as { code?: string })?.code !== 'auth/user-not-found') {
+        setErrorMessage(friendlyAuthError(error));
+        return;
+      }
+    }
+    setResetNotice(`If ${email} has an account, we sent it a link to reset the password. Check your inbox.`);
+  };
+
+  const title = type === 'sign-in' ? 'Sign in' : 'Create your account';
+  const subtitle = type === 'sign-in'
+    ? 'Use the email and password for your Horizon account'
+    : 'Free to start. You can add your accounts after this step.';
+
     // Google: works for both sign-in and sign-up — a first-time Google user
     // gets a profile created from their Google name and email.
     const onGoogle = async () => {
@@ -166,88 +195,87 @@ const AuthForm = ({ type }: { type: string }) => {
 
   return (
     <section className="auth-form">
-      <header className='flex flex-col gap-5 md:gap-8'>
-          <Link href="/" className="cursor-pointer flex items-center gap-1">
-            <Image 
-              src="/icons/logo.svg"
-              width={34}
-              height={34}
-              alt="Horizon logo"
-            />
-            <h1 className="text-26 font-ibm-plex-serif font-bold text-black-1">Horizon</h1>
-          </Link>
+      <header className="flex flex-col gap-8">
+        <Link href="/" className="w-fit" aria-label="Horizon home">
+          <Logo />
+        </Link>
 
-          <div className="flex flex-col gap-1 md:gap-3">
-            <h1 className="text-24 lg:text-36 font-semibold text-gray-900">
-              {type === 'sign-in' ? 'Sign In' : 'Sign Up'}
-              <p className="text-16 font-normal text-gray-600">
-                Please enter your details
-              </p>  
-            </h1>
-          </div>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-24 font-medium text-ink">{title}</h1>
+          <p className="text-14 text-ink-2">{subtitle}</p>
+        </div>
       </header>
       <>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
               {type === 'sign-up' && (
                 <>
                   <div className="flex gap-4">
-                    <CustomInput control={form.control} name='firstName' label="First Name" placeholder='Enter your first name' />
-                    <CustomInput control={form.control} name='lastName' label="Last Name" placeholder='Enter your last name' />
+                    <CustomInput control={form.control} name='firstName' label="First name" placeholder='Amara' />
+                    <CustomInput control={form.control} name='lastName' label="Last name" placeholder='Nakato' />
                   </div>
-                  <CustomInput control={form.control} name='organization' label="Business / organisation (optional)" placeholder='Leave empty for a personal account' />
+                  <CustomInput control={form.control} name='organization' label="Business name (optional)" placeholder='Leave empty for a personal account' />
                 </>
               )}
 
-              <CustomInput control={form.control} name='email' label="Email" placeholder='Enter your email' />
+              <CustomInput control={form.control} name='email' label="Email" placeholder='name@company.com' />
 
-              <CustomInput control={form.control} name='password' label="Password" placeholder='Enter your password' />
+              <CustomInput control={form.control} name='password' label="Password" placeholder={type === 'sign-in' ? 'Your password' : '8+ characters with A-Z, 0-9 and a symbol'} />
+
+              {type === 'sign-in' && (
+                <button type="button" onClick={sendReset} className="form-link -mt-2 self-end">
+                  Forgot password?
+                </button>
+              )}
+
+              {resetNotice && (
+                <div className="notice bg-positive-soft text-positive" role="status">
+                  {resetNotice}
+                </div>
+              )}
 
               {errorMessage && (
-                <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600" role="alert">
+                <div className="notice bg-negative-soft text-negative" role="alert">
                   {errorMessage}
                 </div>
               )}
 
-              <div className="flex flex-col gap-4">
-                <Button type="submit" disabled={isLoading} className="form-btn">
-                  {isLoading ? (
-                    <>
-                      <Loader2 size={20} className="animate-spin" /> &nbsp;
-                      Loading...
-                    </>
-                  ) : type === 'sign-in' 
-                    ? 'Sign In' : 'Sign Up'}
-                </Button>
-              </div>
+              <Button type="submit" disabled={isLoading} className="btn-primary mt-1 w-full">
+                {isLoading ? (
+                  <>
+                    <Loader2 size={16} className="mr-2 animate-spin" aria-hidden="true" />
+                    {type === 'sign-in' ? 'Signing in…' : 'Creating account…'}
+                  </>
+                ) : type === 'sign-in'
+                  ? 'Sign in' : 'Create account'}
+              </Button>
             </form>
           </Form>
 
           <div className="flex items-center gap-3" aria-hidden="true">
             <div className="h-px flex-1 bg-gray-200" />
-            <span className="text-12 text-gray-500">or</span>
+            <span className="text-12 text-ink-3">or</span>
             <div className="h-px flex-1 bg-gray-200" />
           </div>
 
           <Button
             type="button"
-            variant="outline"
             disabled={isLoading}
             onClick={onGoogle}
-            className="flex w-full items-center justify-center gap-3 border-gray-300 bg-white text-16 font-semibold text-gray-700"
+            className="btn-secondary w-full gap-3"
           >
-            <Image src="/icons/google.svg" width={20} height={20} alt="" aria-hidden="true" />
+            <Image src="/icons/google.svg" width={18} height={18} alt="" aria-hidden="true" />
             Continue with Google
           </Button>
 
-          <footer className="flex justify-center gap-1">
-            <p className="text-14 font-normal text-gray-600">
+          <footer className="flex justify-center gap-1 text-14">
+            <p className="text-ink-2">
               {type === 'sign-in'
-              ? "Don't have an account?"
+              ? "No account yet?"
               : "Already have an account?"}
             </p>
             <Link href={type === 'sign-in' ? '/sign-up' : '/sign-in'} className="form-link">
-              {type === 'sign-in' ? 'Sign up' : 'Sign in'}
+              {type === 'sign-in' ? 'Create one' : 'Sign in'}
             </Link>
           </footer>
       </>

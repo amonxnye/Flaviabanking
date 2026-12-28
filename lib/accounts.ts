@@ -38,7 +38,7 @@ export const toAccount = (doc: AccountDoc): Account => ({
   $createdAt: doc.$createdAt,
 });
 
-const EMPTY_ACCOUNTS = { data: [], totalBanks: 0, totalCurrentBalance: 0, currency: "USD" };
+const EMPTY_ACCOUNTS = { data: [], totalBanks: 0, totalCurrentBalance: 0, currency: "UGX" };
 
 /** Load an account only if it belongs to `userId`. */
 export async function getOwnedAccount(userId: string, accountId: string): Promise<AccountDoc | null> {
@@ -56,7 +56,7 @@ export const loadAccountsForUser = async ({ userId }: getAccountsProps) => {
 
     // The headline total is in the first account's currency; balances in
     // other currencies are not converted, so they are left out of it.
-    const currency = accounts[0]?.currency || "USD";
+    const currency = accounts[0]?.currency || "UGX";
     const totalCurrentBalance = accounts
       .filter((a) => a.currency === currency)
       .reduce((total, a) => total + a.currentBalance, 0);

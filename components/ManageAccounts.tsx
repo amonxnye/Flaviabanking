@@ -80,7 +80,7 @@ const ManageAccounts = ({ accounts, userName }: { accounts: Account[]; userName:
         setMessage({ type: 'error', text: result.error });
         return;
       }
-      setMessage({ type: 'success', text: editing ? 'Account updated.' : 'Account added.' });
+      setMessage({ type: 'success', text: editing ? 'Account updated' : 'Account added' });
       setShowForm(false);
       setEditing(null);
       form.reset(emptyValues);
@@ -102,7 +102,7 @@ const ManageAccounts = ({ accounts, userName }: { accounts: Account[]; userName:
         setMessage({ type: 'error', text: result.error });
         return;
       }
-      setMessage({ type: 'success', text: 'Account removed.' });
+      setMessage({ type: 'success', text: 'Account removed' });
       router.refresh();
     } catch (error) {
       setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Something went wrong.' });
@@ -112,18 +112,18 @@ const ManageAccounts = ({ accounts, userName }: { accounts: Account[]; userName:
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h2 className="header-2">Your accounts</h2>
         {!showForm && (
-          <Button onClick={startAdd} className="form-btn !w-auto px-4">Add account</Button>
+          <Button onClick={startAdd} className="btn-primary">Add account</Button>
         )}
       </div>
 
       {message && (
         <div
           role="alert"
-          className={`rounded-lg p-3 text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}
+          className={`notice ${message.type === 'success' ? 'bg-positive-soft text-positive' : 'bg-negative-soft text-negative'}`}
         >
           {message.text}
         </div>
@@ -131,87 +131,87 @@ const ManageAccounts = ({ accounts, userName }: { accounts: Account[]; userName:
 
       {showForm && (
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 rounded-xl border border-gray-200 bg-white p-5">
-            <h3 className="text-16 font-semibold text-gray-900">{editing ? `Edit ${editing.name}` : 'New account'}</h3>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="card flex max-w-[880px] flex-col gap-5 p-6">
+            <h3 className="text-16 font-medium text-ink">{editing ? `Edit ${editing.name}` : 'New account'}</h3>
 
             <div className="flex gap-4 max-sm:flex-col">
               <FormField control={form.control} name="name" render={({ field }) => (
-                <FormItem className="flex-1">
-                  <FormLabel>Account name</FormLabel>
+                <FormItem className="form-item flex-1">
+                  <FormLabel className="form-label">Account name</FormLabel>
                   <FormControl><Input placeholder="e.g. Operating account" className="input-class" {...field} /></FormControl>
-                  <FormMessage className="text-12 text-red-500" />
+                  <FormMessage className="form-message" />
                 </FormItem>
               )} />
               <FormField control={form.control} name="institution" render={({ field }) => (
-                <FormItem className="flex-1">
-                  <FormLabel>Institution</FormLabel>
+                <FormItem className="form-item flex-1">
+                  <FormLabel className="form-label">Institution</FormLabel>
                   <FormControl><Input placeholder="e.g. Stanbic Bank" className="input-class" {...field} /></FormControl>
-                  <FormMessage className="text-12 text-red-500" />
+                  <FormMessage className="form-message" />
                 </FormItem>
               )} />
             </div>
 
             <FormField control={form.control} name="holder" render={({ field }) => (
-              <FormItem>
-                <FormLabel>Account holder (optional)</FormLabel>
-                <FormControl><Input placeholder="Client name — leave empty if this account is yours" className="input-class" {...field} /></FormControl>
-                <FormMessage className="text-12 text-red-500" />
+              <FormItem className="form-item">
+                <FormLabel className="form-label">Account holder (optional)</FormLabel>
+                <FormControl><Input placeholder="Client name. Leave empty if the account is yours" className="input-class" {...field} /></FormControl>
+                <FormMessage className="form-message" />
               </FormItem>
             )} />
 
             <div className="flex gap-4 max-sm:flex-col">
               <FormField control={form.control} name="type" render={({ field }) => (
-                <FormItem className="flex-1">
-                  <FormLabel>Type</FormLabel>
+                <FormItem className="form-item flex-1">
+                  <FormLabel className="form-label">Type</FormLabel>
                   <FormControl>
-                    <select className="input-class w-full rounded-lg border border-gray-300 p-2 text-14" {...field}>
+                    <select className="input-class w-full" {...field}>
                       {ACCOUNT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
                   </FormControl>
-                  <FormMessage className="text-12 text-red-500" />
+                  <FormMessage className="form-message" />
                 </FormItem>
               )} />
               <FormField control={form.control} name="subtype" render={({ field }) => (
-                <FormItem className="flex-1">
-                  <FormLabel>Subtype (optional)</FormLabel>
+                <FormItem className="form-item flex-1">
+                  <FormLabel className="form-label">Subtype (optional)</FormLabel>
                   <FormControl><Input placeholder="e.g. current, savings" className="input-class" {...field} /></FormControl>
-                  <FormMessage className="text-12 text-red-500" />
+                  <FormMessage className="form-message" />
                 </FormItem>
               )} />
             </div>
 
             <div className="flex gap-4 max-sm:flex-col">
               <FormField control={form.control} name="mask" render={({ field }) => (
-                <FormItem className="flex-1">
-                  <FormLabel>Last 4 digits (optional)</FormLabel>
-                  <FormControl><Input placeholder="1234" inputMode="numeric" className="input-class" {...field} /></FormControl>
-                  <FormMessage className="text-12 text-red-500" />
+                <FormItem className="form-item flex-1">
+                  <FormLabel className="form-label">Last 4 digits (optional)</FormLabel>
+                  <FormControl><Input placeholder="1234" inputMode="numeric" className="input-class figure" {...field} /></FormControl>
+                  <FormMessage className="form-message" />
                 </FormItem>
               )} />
               <FormField control={form.control} name="currency" render={({ field }) => (
-                <FormItem className="flex-1">
-                  <FormLabel>Currency</FormLabel>
+                <FormItem className="form-item flex-1">
+                  <FormLabel className="form-label">Currency</FormLabel>
                   <FormControl><Input placeholder="UGX" maxLength={3} className="input-class uppercase" {...field} /></FormControl>
-                  <FormMessage className="text-12 text-red-500" />
+                  <FormMessage className="form-message" />
                 </FormItem>
               )} />
               <FormField control={form.control} name="balance" render={({ field }) => (
-                <FormItem className="flex-1">
-                  <FormLabel>Balance</FormLabel>
-                  <FormControl><Input type="number" step="0.01" className="input-class" {...field} /></FormControl>
-                  <FormMessage className="text-12 text-red-500" />
+                <FormItem className="form-item flex-1">
+                  <FormLabel className="form-label">Balance</FormLabel>
+                  <FormControl><Input type="number" step="0.01" className="input-class figure" {...field} /></FormControl>
+                  <FormMessage className="form-message" />
                 </FormItem>
               )} />
             </div>
 
             <div className="flex gap-3">
-              <Button type="submit" disabled={isLoading} className="form-btn !w-auto px-6">
-                {isLoading ? <><Loader2 size={18} className="animate-spin" />&nbsp;Saving...</> : editing ? 'Save changes' : 'Add account'}
+              <Button type="submit" disabled={isLoading} className="btn-primary">
+                {isLoading ? <><Loader2 size={16} className="mr-2 animate-spin" aria-hidden="true" />Saving…</> : editing ? 'Save changes' : 'Add account'}
               </Button>
               {accounts.length > 0 && (
-                <Button type="button" variant="outline" className="border-gray-300" onClick={() => { setShowForm(false); setEditing(null); }}>
+                <button type="button" className="btn-secondary h-10" onClick={() => { setShowForm(false); setEditing(null); }}>
                   Cancel
-                </Button>
+                </button>
               )}
             </div>
           </form>
@@ -219,25 +219,25 @@ const ManageAccounts = ({ accounts, userName }: { accounts: Account[]; userName:
       )}
 
       {accounts.length > 0 ? (
-        <div className="flex flex-wrap gap-6">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,340px))] gap-6">
           {accounts.map((account) => (
-            <div key={account.id} className="flex flex-col gap-2">
+            <div key={account.id} className="flex flex-col gap-3">
               <BankCard account={account} userName={userName} />
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="border-gray-300" onClick={() => startEdit(account)} disabled={isLoading}>
+                <button type="button" className="btn-secondary" onClick={() => startEdit(account)} disabled={isLoading}>
                   Edit
-                </Button>
-                <Button variant="outline" size="sm" className="border-red-200 text-red-600" onClick={() => onDelete(account)} disabled={isLoading}>
+                </button>
+                <button type="button" className="btn-secondary text-negative" onClick={() => onDelete(account)} disabled={isLoading}>
                   Remove
-                </Button>
+                </button>
               </div>
             </div>
           ))}
         </div>
       ) : !showForm && (
-        <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-gray-300 bg-gray-50 px-6 py-16 text-center">
-          <h3 className="text-18 font-semibold text-gray-900">No accounts yet</h3>
-          <p className="max-w-md text-14 text-gray-600">Add your own accounts and the ones you manage for clients to track balances and record transfers.</p>
+        <div className="card flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+          <h3 className="text-16 font-medium text-ink">No accounts yet</h3>
+          <p className="max-w-md text-14 text-ink-2">Add your own accounts and the ones you manage for clients to track balances and record transfers.</p>
         </div>
       )}
     </div>

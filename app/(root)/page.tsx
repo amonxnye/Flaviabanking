@@ -1,9 +1,11 @@
+import GettingStarted from '@/components/GettingStarted';
 import HeaderBox from '@/components/HeaderBox'
 import RecentTransactions from '@/components/RecentTransactions';
 import RightSidebar from '@/components/RightSidebar';
 import TotalBalanceBox from '@/components/TotalBalanceBox';
 import { getAccount, getAccounts } from '@/lib/actions/account.actions';
 import { getLoggedInUser } from '@/lib/actions/user.actions';
+import { getSetupProgress } from '@/lib/usage';
 
 const Home = async ({ searchParams: { id, page } }: SearchParamProps) => {
   const currentPage = Number(page as string) || 1;
@@ -19,17 +21,18 @@ const Home = async ({ searchParams: { id, page } }: SearchParamProps) => {
   const accountsData = accounts?.data;
   const accountId = (id as string) || accountsData[0]?.id;
 
-  const account = await getAccount({ accountId })
+  const [account, progress] = await Promise.all([
+    accountId ? getAccount({ accountId }) : null,
+    getSetupProgress(loggedIn.$id, accountsData.length),
+  ]);
 
   return (
     <section className="home">
-      <div className="home-content">
-        <header className="home-header">
+      <div className="page min-w-0 flex-1">
+        <header className="flex flex-col gap-6">
           <HeaderBox 
-            type="greeting"
-            title="Welcome"
-            user={loggedIn?.firstName || 'Guest'}
-            subtext="Access and manage your account and transactions efficiently."
+            title="Overview"
+            subtext="Balances and recent activity across your accounts"
           />
 
           <TotalBalanceBox 
@@ -40,12 +43,16 @@ const Home = async ({ searchParams: { id, page } }: SearchParamProps) => {
           />
         </header>
 
-        <RecentTransactions 
-          accounts={accountsData}
-          transactions={account?.transactions}
-          accountId={accountId}
-          page={currentPage}
-        />
+        <GettingStarted progress={progress} />
+
+        {accountsData.length > 0 && (
+          <RecentTransactions 
+            accounts={accountsData}
+            transactions={account?.transactions}
+            accountId={accountId}
+            page={currentPage}
+          />
+        )}
       </div>
 
       <RightSidebar 

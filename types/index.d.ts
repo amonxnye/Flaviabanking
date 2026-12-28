@@ -204,6 +204,7 @@ declare interface CategoryBadgeProps {
 
 declare interface TransactionTableProps {
   transactions: Transaction[];
+  currency?: string;
 }
 
 declare interface CategoryProps {
@@ -288,5 +289,7 @@ declare interface PricingCardProps {
 
 declare interface UsageDashboardProps {
   accountCount: number;
+  /** null when the count could not be read. */
+  transfersThisMonth: number | null;
   currentPlan: string;
 }

@@ -23,7 +23,6 @@ export const PLANS: Record<PlanTier, PlanDefinition> = {
       'Track up to 2 accounts',
       'View transaction history',
       'Up to 5 transfers per month',
-      'Max $1,000 per transfer',
       'Basic dashboard',
     ],
     limits: {
@@ -41,7 +40,6 @@ export const PLANS: Record<PlanTier, PlanDefinition> = {
       'Track up to 10 accounts',
       'Full transaction history & search',
       'Up to 50 transfers per month',
-      'Max $10,000 per transfer',
       'Spending analytics & reports',
       'Export data (CSV & JSON)',
       'Priority support',
@@ -60,7 +58,6 @@ export const PLANS: Record<PlanTier, PlanDefinition> = {
     features: [
       'Unlimited accounts',
       'Unlimited transfers',
-      'Max $50,000 per transfer',
       'Organization & team management',
       'Role-based access control',
       'Audit logs & compliance reports',

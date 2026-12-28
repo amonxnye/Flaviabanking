@@ -25,9 +25,9 @@ import { Textarea } from "./ui/textarea";
 
 const formSchema = z.object({
   name: z.string().min(4, "Transfer note is too short"),
-  amount: z.string().regex(/^\d+(\.\d{1,2})?$/, "Enter a valid amount"),
-  senderBank: z.string().min(1, "Please select the source account"),
-  receiverBank: z.string().min(1, "Please select the destination account"),
+  amount: z.string().trim().regex(/^\d+(\.\d{1,2})?$/, "Enter an amount like 25000 or 25.50"),
+  senderBank: z.string().min(1, "Choose the account the money leaves from"),
+  receiverBank: z.string().min(1, "Choose the account the money goes to"),
 });
 
 /** Record a transfer between two of the user's own accounts. */
@@ -44,6 +44,7 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
     defaultValues: {
       name: "",
       amount: "",
+      // The dropdowns show these accounts as selected, so the form starts with them too.
       senderBank: accounts[0]?.id || "",
       receiverBank: accounts[1]?.id || "",
     },
@@ -66,7 +67,8 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
       if (result.ok) {
         form.reset();
         setIdempotencyKey(crypto.randomUUID());
-        router.push("/");
+        // Show the source account's history, where the new transfer is listed.
+        router.push(`/transaction-history?id=${data.senderBank}`);
         return;
       }
       setTransferError(result.error);
@@ -77,42 +79,34 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
     setIsLoading(false);
   };
 
-  if (accounts.length < 2) {
-    return (
-      <div className="rounded-lg bg-amber-50 p-4 text-sm text-amber-800">
-        You need at least two accounts to record a transfer. Add them under Accounts.
-      </div>
-    );
-  }
+  const row = "grid gap-3 space-y-0 px-6 py-5 md:grid-cols-[260px_minmax(0,1fr)] md:gap-8";
+  const label = "text-14 font-medium text-ink";
+  const hint = "text-13 text-ink-3";
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submit)} className="flex flex-col">
+      <form onSubmit={form.handleSubmit(submit)} className="card flex max-w-[880px] flex-col divide-y divide-line">
         <FormField
           control={form.control}
           name="senderBank"
           render={() => (
-            <FormItem className="border-t border-gray-200">
-              <div className="payment-transfer_form-item pb-6 pt-5">
-                <div className="payment-transfer_form-content">
-                  <FormLabel className="text-14 font-medium text-gray-700">
-                    From account
-                  </FormLabel>
-                  <FormDescription className="text-12 font-normal text-gray-600">
-                    The account the funds leave
-                  </FormDescription>
-                </div>
-                <div className="flex w-full flex-col">
-                  <FormControl>
-                    <BankDropdown
-                      accounts={accounts}
-                      setValue={form.setValue}
-                      fieldName="senderBank"
-                      otherStyles="!w-full"
-                    />
-                  </FormControl>
-                  <FormMessage className="text-12 text-red-500" />
-                </div>
+            <FormItem className={row}>
+              <div className="flex flex-col gap-1">
+                <FormLabel className={label}>From account</FormLabel>
+                <FormDescription className={hint}>
+                  The account the money leaves
+                </FormDescription>
+              </div>
+              <div className="flex w-full flex-col gap-2">
+                <FormControl>
+                  <BankDropdown
+                    accounts={accounts}
+                    setValue={form.setValue}
+                    fieldName="senderBank"
+                    otherStyles="!w-full"
+                  />
+                </FormControl>
+                <FormMessage className="form-message" />
               </div>
             </FormItem>
           )}
@@ -122,28 +116,24 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
           control={form.control}
           name="receiverBank"
           render={() => (
-            <FormItem className="border-t border-gray-200">
-              <div className="payment-transfer_form-item pb-6 pt-5">
-                <div className="payment-transfer_form-content">
-                  <FormLabel className="text-14 font-medium text-gray-700">
-                    To account
-                  </FormLabel>
-                  <FormDescription className="text-12 font-normal text-gray-600">
-                    The account that receives the funds (same currency)
-                  </FormDescription>
-                </div>
-                <div className="flex w-full flex-col">
-                  <FormControl>
-                    <BankDropdown
-                      accounts={accounts}
-                      setValue={form.setValue}
-                      fieldName="receiverBank"
-                      initialId={accounts[1]?.id}
-                      otherStyles="!w-full"
-                    />
-                  </FormControl>
-                  <FormMessage className="text-12 text-red-500" />
-                </div>
+            <FormItem className={row}>
+              <div className="flex flex-col gap-1">
+                <FormLabel className={label}>To account</FormLabel>
+                <FormDescription className={hint}>
+                  The account that receives it, in the same currency
+                </FormDescription>
+              </div>
+              <div className="flex w-full flex-col gap-2">
+                <FormControl>
+                  <BankDropdown
+                    accounts={accounts}
+                    setValue={form.setValue}
+                    fieldName="receiverBank"
+                    initialId={accounts[1]?.id}
+                    otherStyles="!w-full"
+                  />
+                </FormControl>
+                <FormMessage className="form-message" />
               </div>
             </FormItem>
           )}
@@ -153,26 +143,22 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
           control={form.control}
           name="name"
           render={({ field }) => (
-            <FormItem className="border-t border-gray-200">
-              <div className="payment-transfer_form-item pb-6 pt-5">
-                <div className="payment-transfer_form-content">
-                  <FormLabel className="text-14 font-medium text-gray-700">
-                    Transfer note
-                  </FormLabel>
-                  <FormDescription className="text-12 font-normal text-gray-600">
-                    What this transfer is for; it appears in both accounts&apos; history
-                  </FormDescription>
-                </div>
-                <div className="flex w-full flex-col">
-                  <FormControl>
-                    <Textarea
-                      placeholder="Write a short note here"
-                      className="input-class"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage className="text-12 text-red-500" />
-                </div>
+            <FormItem className={row}>
+              <div className="flex flex-col gap-1">
+                <FormLabel className={label}>Transfer note</FormLabel>
+                <FormDescription className={hint}>
+                  What this transfer is for. It shows in both accounts&apos; history
+                </FormDescription>
+              </div>
+              <div className="flex w-full flex-col gap-2">
+                <FormControl>
+                  <Textarea
+                    placeholder="Float for the till"
+                    className="input-class min-h-[88px] py-2"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage className="form-message" />
               </div>
             </FormItem>
           )}
@@ -182,41 +168,38 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
           control={form.control}
           name="amount"
           render={({ field }) => (
-            <FormItem className="border-y border-gray-200">
-              <div className="payment-transfer_form-item py-5">
-                <FormLabel className="text-14 w-full max-w-[280px] font-medium text-gray-700">
-                  Amount
-                </FormLabel>
-                <div className="flex w-full flex-col">
-                  <FormControl>
-                    <Input
-                      placeholder="ex: 50000"
-                      inputMode="decimal"
-                      className="input-class"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage className="text-12 text-red-500" />
-                </div>
+            <FormItem className={row}>
+              <FormLabel className={`${label} md:pt-2.5`}>
+                Amount
+              </FormLabel>
+              <div className="flex w-full flex-col gap-2">
+                <FormControl>
+                  <Input
+                    inputMode="decimal"
+                    placeholder="50000"
+                    className="input-class figure max-w-[240px]"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage className="form-message" />
               </div>
             </FormItem>
           )}
         />
 
-        {transferError && (
-          <div className="mx-4 mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600" role="alert">
-            {transferError}
-          </div>
-        )}
-
-        <div className="payment-transfer_btn-box">
-          <Button type="submit" className="payment-transfer_btn" disabled={isLoading}>
+        <div className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-end">
+          {transferError && (
+            <p className="notice flex-1 bg-negative-soft text-negative" role="alert">
+              {transferError}
+            </p>
+          )}
+          <Button type="submit" disabled={isLoading} className="btn-primary min-w-[160px]">
             {isLoading ? (
               <>
-                <Loader2 size={20} className="animate-spin" /> &nbsp; Recording...
+                <Loader2 size={16} className="mr-2 animate-spin" aria-hidden="true" /> Recording…
               </>
             ) : (
-              "Record Transfer"
+              "Record transfer"
             )}
           </Button>
         </div>

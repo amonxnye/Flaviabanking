@@ -1,14 +1,9 @@
 "use client";
 
-import Image from "next/image";
+import { Landmark } from "lucide-react";
 import { useSearchParams, useRouter } from "next/navigation";
 
-import {
-  cn,
-  formUrlQuery,
-  formatAmount,
-  getAccountTypeColors,
-} from "@/lib/utils";
+import { cn, formUrlQuery, formatAmount } from "@/lib/utils";
 
 const BankInfo = ({ account, accountId, type }: BankInfoProps) => {
   const router = useRouter();
@@ -25,48 +20,26 @@ const BankInfo = ({ account, accountId, type }: BankInfoProps) => {
     router.push(newUrl, { scroll: false });
   };
 
-  const colors = getAccountTypeColors(account?.type as AccountTypes);
-
   return (
     <div
       onClick={handleBankChange}
-      className={cn(`bank-info ${colors.bg}`, {
-        "shadow-sm border-blue-700": type === "card" && isActive,
-        "rounded-xl": type === "card",
-        "hover:shadow-sm cursor-pointer": type === "card",
+      className={cn("flex items-center gap-3 rounded-xl border border-line bg-surface p-4", {
+        "cursor-pointer transition-colors hover:bg-subtle": type === "card",
+        "border-brand": type === "card" && isActive,
       })}
     >
-      <figure
-        className={`flex-center h-fit rounded-full bg-blue-100 ${colors.lightBg}`}
-      >
-        <Image
-          src="/icons/connect-bank.svg"
-          width={20}
-          height={20}
-          alt={account.subtype}
-          className="m-2 min-w-5"
-        />
-      </figure>
-      <div className="flex w-full flex-1 flex-col justify-center gap-1">
-        <div className="bank-info_content">
-          <h2
-            className={`text-16 line-clamp-1 flex-1 font-bold text-blue-900 ${colors.title}`}
-          >
-            {account.name}
-          </h2>
-          {type === "full" && (
-            <p
-              className={`text-12 rounded-full px-3 py-1 font-medium text-blue-700 ${colors.subText} ${colors.lightBg}`}
-            >
-              {account.subtype || account.type}
-            </p>
-          )}
-        </div>
-
-        <p className={`text-16 font-medium text-blue-700 ${colors.subText}`}>
-          {formatAmount(account.currentBalance, account.currency)}
-        </p>
+      <div className="flex-center size-9 shrink-0 rounded-lg bg-subtle text-ink-2">
+        <Landmark size={18} strokeWidth={1.5} aria-hidden="true" />
       </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h2 className="truncate text-14 font-medium text-ink">{account.name}</h2>
+        {type === "full" && (
+          <p className="truncate text-13 text-ink-3">
+            {[account.institution, account.holder && `for ${account.holder}`].filter(Boolean).join(' · ')}
+          </p>
+        )}
+      </div>
+      <p className="figure text-14 text-ink">{formatAmount(account.currentBalance, account.currency)}</p>
     </div>
   );
 };
