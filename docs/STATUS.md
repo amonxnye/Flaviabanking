@@ -1,52 +1,51 @@
 # Platform status
 
-Checked on 2026-12-27 against `main` at commit `73a425f`.
+Checked on 2026-12-28 against `main` at commit `c0b1d29` (after PR 2 merged).
 Related documents: [SRS](../SRS.md) (requirements) and [IMPROVEMENTS.md](IMPROVEMENTS.md) (what to fix next, in order).
 
 ## Summary
 
-- **What it is.** Horizon is a web app for small businesses. It shows linked bank balances in one place, sends US ACH transfers, collects MTN and Airtel mobile money into a UGX wallet, and has an AI assistant that answers questions about the account.
-- **How far.** The features work in code and are tested at the server level. The app is a working prototype. It is **not ready for real money or real customers.**
-- **Launch readiness.** 9 of 21 "before real money" (P0) items are done. Across all 65 launch items: 13 done, 13 partial, 31 missing, 8 need a check outside the repo. See [IMPROVEMENTS.md](IMPROVEMENTS.md).
-- **Biggest open decision.** Keep real bank linking and ACH (Plaid and Dwolla, US only, on `main`), or switch to manual accounts with no money movement (draft PR 2). Many next steps depend on this choice.
-- **Biggest risks today.** Old provider keys are still in git history and need rotation. SSN and date of birth are stored in plain text. There is no rate limiting, no password reset, no CI, and no privacy policy. The production URL returned 404 on 2026-12-27.
+- **What it is.** Horizon is a web app for individuals and small businesses. A user records the accounts they hold at any bank or institution (also for clients), sees the totals in one place, records transfers between their own accounts, collects MTN and Airtel mobile money into a UGX wallet, and asks an AI assistant about it. **The app does not move bank money.** Only the mobile money wallet takes real payments.
+- **How far.** The features work in code, and the server logic has tests. The live site is up. It is a working early product, **not ready for real customers' money or personal data yet.**
+- **Launch readiness on `main`.** 10 of 21 "before real money" (P0) items are done. Across all 65 launch items: 13 done, 14 partial, 32 missing, 6 need a check outside the repo. PR 6 would close 5 more, including one P0 (password reset). See [IMPROVEMENTS.md](IMPROVEMENTS.md).
+- **Biggest risks today.** Old provider keys are still in git history and need rotation. Profiles made before PR 2 still hold SSN and date of birth in plain text. There is no rate limiting, no CI, no privacy policy, and no way to pay for a plan.
 
 ## Health checks on `main`
 
-| Check | Command | Result on 2026-12-27 |
+| Check | Command | Result on 2026-12-28 |
 |---|---|---|
-| Unit tests | `npm test` | 50 of 50 pass (8 files) |
+| Unit tests | `npm test` | 44 of 44 pass (8 files) |
 | Type check | `npx tsc --noEmit` | 0 errors |
 | Lint | `npm run lint` | 0 warnings, 0 errors |
-| Dependencies | `npm audit --omit=dev` | 19 advisories: 3 critical, 8 high, 8 moderate. The fix needs Next.js 15 or later. |
-| Build | `npm run build` | Not run today. It needs the Firebase and Sentry environment. It passed on 2026-11-15 in PR 4. |
+| Dependencies | `npm audit --omit=dev` | 18 advisories: 3 critical, 8 high, 7 moderate. The fix needs Next.js 15 or later. |
+| Build | `npm run build` | Not run here. It needs the Firebase environment. PR 6 reports that it passes. |
 | CI | none | No CI workflow exists. Checks run by hand only. |
-| Live site | `curl` the App Hosting URL in `apphosting.yaml` | HTTP 404 on `/`, `/sign-in` and `/sign-up`. Check the Firebase console. |
+| Live site | App Hosting URL in `apphosting.yaml` | `/sign-in` returns 200. `/` redirects to sign-in. The live page has the Google button and the old design, so it runs `main` without PR 6. |
 
 ## What is on `main`
 
 | Area | State | What works | What does not work yet |
 |---|---|---|---|
-| Sign-up and sign-in | Works | Firebase Auth with email and password. Server session cookie (5 days). Logout ends the session, also for copied cookies. Sign-up creates a Dwolla customer, and can finish an interrupted attempt. | No password reset. No email verification. No MFA. No Google sign-in (that is in PR 2). Sign-up asks for SSN, date of birth and a US address. SSN is stored in plain text. |
-| Home | Works | Total balance across linked banks, bank cards, recent transactions. | The design is still the old tutorial look until PR 3 merges. |
-| Link a bank (Plaid) | Works in sandbox | Plaid Link, token exchange on the server, a Dwolla funding source per bank. Errors show with a retry. Orphan funding sources are removed. | Sandbox keys only. US and Canada only. |
-| Transaction history | Works | Paged history per bank from Plaid, with the cursor fixed (no more endless loop). Real transfer status from Dwolla. | No search, no filters, no CSV export. |
-| Transfers (Dwolla ACH) | Works in sandbox | One server action checks the amount, the owner, the plan limit and self-transfer before money moves. Idempotency key stops double charges. Status updates by signed webhook. | Amounts are stored as decimal strings, not whole cents. No background job settles stuck transfers. |
-| Mobile money wallet (ioTec) | Works, not checked live | Collect from an MTN or Airtel number in UGX. Ledger row is written before the request. Final states cannot change. Webhook returns 503 on errors so ioTec retries. A load error shows "Unavailable", not UGX 0. | Webhook accepts calls when its secret is unset (D16). Status poll has no owner check (D15). No payouts. |
-| AI assistant (AgentStudio) | Works, not checked live | Chat page. Three read-only tools (wallet balance, recent collections, linked accounts). Signed tool calls with a 5-minute replay window. Conversations are tied to their owner. | Needs AgentStudio keys. A dead conversation token needs a page reload (D29). |
-| Billing and plans | Partial | Starter, Professional and Enterprise plans shown. Free-plan limits are enforced: 2 banks, 5 transfers a month, $1,000 a transfer. | Nobody can pay or upgrade. The buttons say "Coming soon". "Transfers this month" shows a fixed 0. |
-| Settings | Works | Edit profile and address. Download all data as JSON. Delete the account (profile, banks, transfers sent, wallet history, Plaid items, Dwolla customer; login last). | No notification settings. No "sign out of all devices". |
-| Security | Mostly done | CSP, HSTS and other headers. Browsers cannot read Firestore. Server checks session and owner on every money action. `.env` is no longer tracked. | Keys in git history not yet rotated. No rate limits. Next.js advisories. |
-| Observability | Partial | Sentry is wired and reads its DSN from the environment. Audit log entries for sensitive actions. | Not checked whether Sentry is on in production. No uptime checks, alerts or status page. |
-| Teams and roles | Not started | `lib/rbac.ts` defines roles. | Nothing uses it. No organisations or invites. |
+| Sign-up and sign-in | Works | Email and password, or Google. Sign-up asks for first and last name, an optional business name, email and password. Server session cookie (5 days). Logout ends the session, also for copied cookies. | No password reset (in PR 6). No email verification. No MFA. Google needs the live domain in Firebase "Authorized domains". |
+| Accounts | Works | Add, edit and remove accounts at any institution: name, optional holder (for a client's account), institution, type, last 4 digits, currency, balance. Every action checks the session and the owner. Starter plan allows 2 accounts. | Balances are typed in by hand. No bank feed. Balances are stored as decimal numbers, not whole minor units. |
+| Home | Works | Total of the accounts that share the first account's currency, account cards, recent transfers. | Other currencies are left out of the total, with no note. Old design until PR 6 merges. |
+| Record a transfer | Works | Moves a balance between two of the user's own accounts in one database transaction. Checks owner, same currency and enough balance. Idempotency key stops double records. Monthly count follows the plan. | It is a record only. No money moves at a bank. |
+| Transaction history | Works | Transfer ledger per account, 10 rows a page. | Rows show `$` even for UGX accounts (fixed in PR 6). No search, filters or CSV. |
+| Mobile money wallet (ioTec) | Works, not checked live | Collect from an MTN or Airtel number in UGX. Ledger row first. Final states never change. Webhook returns 503 on errors so ioTec retries. A load error shows "Unavailable". | ioTec secrets are commented out in `apphosting.yaml`, so the live wallet is likely off. All users share one ioTec wallet. No payouts. Webhook accepts calls when its secret is unset (D16). Status poll has no owner check (D15). |
+| AI assistant (AgentStudio) | Works, not checked live | Chat page. Three read-only tools (wallet balance, recent collections, accounts with holder). Signed tool calls with a 5-minute replay window. | Its API key and tool secrets are commented out in `apphosting.yaml`. |
+| Billing and plans | Partial | Starter, Professional and Enterprise shown. Starter allows 2 accounts and 5 transfers a month. | Nobody can pay or upgrade ("Coming soon"). "Transfers this month" shows 0 (real count in PR 6). The card shows a $1,000 per-transfer cap that is not enforced (removed in PR 6). |
+| Settings | Works | Edit name, business name and optional address. Download all data as JSON. Delete the account: profile, accounts, transfers, wallet history, then the login. Audit logs are kept. | No notification settings. No "sign out of all devices". |
+| Security | Mostly done | CSP (with Google sign-in hosts), HSTS and other headers. Browsers cannot read Firestore. Server checks session and owner everywhere. `.env` is not tracked. | Keys in git history not rotated. Old profiles still hold SSN. No rate limits. Next.js advisories. A public test route, `/api/sentry-example-api`, throws on purpose. |
+| Observability | Partial | Sentry is wired from the environment. Audit log entries for sensitive actions. | Not checked whether Sentry is on in production. No uptime checks or alerts. |
+| Teams and roles | Not started | `lib/rbac.ts` defines roles. | Nothing uses it. |
 | Languages | Not started | `lib/i18n.ts` has locale helpers. | Nothing uses it. English only. |
 
 ## Work in open pull requests (not on `main`)
 
 | PR | State | What it adds | What it needs |
 |---|---|---|---|
-| [PR 3](https://github.com/amonxnye/Flaviabanking/pull/3) Redesign of every page | Draft, `main` merged in | One graphite colour ramp, one accent blue `#0058D4`, IBM Plex Sans and Mono, lucide icons, flat logo, bank cards drawn in code, labelled balance bar. Fixes 7 small UI bugs. | Review and merge. Three owner decisions (see IMPROVEMENTS U2). The polish and user-journey work builds on this branch. |
-| [PR 2](https://github.com/amonxnye/Flaviabanking/pull/2) Manual accounts | Draft, 6 commits, behind `main` | Removes Plaid and Dwolla. Users add accounts by hand (also for clients) and record transfers between them. Google sign-in. Sign-up asks only name, business, email, password. | The owner's decision on the money model. Then merge `main` in (it conflicts with PR 4 in many files). |
+| [PR 6](https://github.com/amonxnye/Flaviabanking/pull/6) Redesign and self-serve journey | Draft, based on `main`, no conflicts | The redesign from PR 3, moved to manual accounts. A "Get started" checklist on Home (add an account, try a UGX 500 mobile money payment, record a first transfer). Forgot password. Empty states that point to Accounts. Billing in the menu with the real transfer count. Amounts in each account's own currency (`UGX 2,500,000`, `$12.00`). Removes the unenforced USD caps from the plan cards. 48 tests. | Review and merge. Owner decisions on plan prices, on deleting old SSN data, and on the shared ioTec wallet. |
+| [PR 3](https://github.com/amonxnye/Flaviabanking/pull/3) Redesign for Plaid and Dwolla | Draft, has conflicts | Replaced by PR 6. | Close it once PR 6 merges. |
 
 ## How we got here
 
@@ -54,16 +53,16 @@ Related documents: [SRS](../SRS.md) (requirements) and [IMPROVEMENTS.md](IMPROVE
 |---|---|
 | April 2024 | Built from a public "Horizon" banking tutorial: Next.js, Appwrite, Plaid, Dwolla. |
 | June to July 2026 | Software review and the first SRS. Bug fixes, security headers, settings, billing page. ioTec mobile money wallet added. |
-| October 2026 | Type and lint errors fixed and enforced. AgentStudio assistant added. Moved from Appwrite to Firebase Auth and Firestore. App Hosting config added. Merged as PR 1. |
-| 31 October 2026 | Redesign direction approved. Redesign opened as PR 3. |
-| 15 to 16 November 2026 | Health check found 30 defects in 12 state machines. PR 4 fixed every defect that scored 5 or more and added the first 50 tests. Merged. |
-| 27 December 2026 | This status report, the SRS rewrite (v3.0) and the improvements list. |
+| October 2026 | Type and lint errors fixed. AgentStudio assistant added. Moved from Appwrite to Firebase Auth and Firestore. App Hosting config added. Merged as PR 1. |
+| 31 October 2026 | Redesign direction approved (PR 3). |
+| 15 to 16 November 2026 | Health check found 30 defects in 12 state machines. PR 4 fixed every defect that scored 5 or more and added the first tests. |
+| 27 to 28 December 2026 | PR 2 merged: Plaid and Dwolla removed, manual accounts and Google sign-in added, SSN no longer asked. PR 6 opened with the redesign and the self-serve journey. This status report, SRS v3.0 and the improvements list. |
 
 ## Known gaps from the old SRS
 
-The previous SRS (v2.3) marked some features as done that the code does not have. Version 3.0 corrects this. The features that were marked done but are missing on `main`:
+The previous SRS (v2.3) marked features as done that the code does not have. Version 3.0 corrects this. Marked done but missing on `main`:
 
-- Password reset
+- Password reset (in PR 6)
 - Rate limiting on sign-in and on the API
 - Upgrade and downgrade flow
 - Transaction search, filters and CSV export
