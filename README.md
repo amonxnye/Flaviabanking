@@ -224,6 +224,7 @@ npm run dev     # start dev server
 npm run build   # production build
 npm run start   # run the production build
 npm run lint    # eslint
+npm test        # unit tests (vitest)
 ```
 
 ## Security notes

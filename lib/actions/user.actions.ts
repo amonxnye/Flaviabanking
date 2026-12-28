@@ -7,7 +7,8 @@ import { clearSessionCookie, createSessionCookie, getSessionUid } from "../sessi
 
 // User profile documents live at users/{uid}, so a profile's $id is the
 // Firebase Auth uid. `userId` is stored too for backwards-compatible reads.
-export const getUserInfo = async ({ userId }: getUserInfoProps) => {
+// Not exported: as a server action it would let anyone read any profile.
+const getUserInfo = async ({ userId }: getUserInfoProps) => {
   try {
     const snap = await adminDb().collection(COLLECTIONS.users).doc(userId).get();
     const user = toDoc(snap);
@@ -30,7 +31,7 @@ export const signIn = async ({ idToken }: signInProps) => {
 
     const user = await getUserInfo({ userId: uid });
     if (!user) {
-      return { error: 'No profile found for this account. Please sign up again.' };
+      return { error: 'Your sign-up was not finished. Go to Sign up and use the same email and password to finish it.' };
     }
 
     await createSessionCookie(idToken);
@@ -81,13 +82,16 @@ export const signInWithProvider = async ({ idToken }: signInProps) => {
 }
 
 /**
- * Called after the browser created the Firebase Auth user. Creates the profile
- * document, then starts the session. If anything fails the just-created auth
- * user is removed so the email can be retried.
+ * Called after the browser created (or, to finish an earlier attempt, signed
+ * in to) the Firebase Auth user. Creates the profile document, then starts the
+ * session. If anything fails before the profile is written, the auth user is
+ * removed so the email can be retried. An auth user that already has a profile
+ * is never removed.
  */
 export const signUp = async ({ idToken, ...userData }: CompleteSignUpParams) => {
   const { email, firstName, lastName } = userData;
   let uid: string | undefined;
+  let rollbackAuthUser = false;
 
   try {
     const decoded = await adminAuth().verifyIdToken(idToken);
@@ -96,8 +100,17 @@ export const signUp = async ({ idToken, ...userData }: CompleteSignUpParams) => 
       throw new Error('Email does not match the signed-in account');
     }
 
+    if (await getUserInfo({ userId: uid })) {
+      return { error: 'An account with this email already exists. Please sign in.' };
+    }
+    rollbackAuthUser = true;
+
+    // Only these fields are stored: a direct call to this action could send
+    // others (for example planTier), and none may reach the profile.
     const profile = {
-      ...userData,
+      email,
+      firstName,
+      lastName,
       organization: userData.organization?.trim() || '',
       userId: uid,
       name: `${firstName} ${lastName}`,
@@ -107,13 +120,14 @@ export const signUp = async ({ idToken, ...userData }: CompleteSignUpParams) => 
       ...profile,
       createdAt: serverTimestamp(),
     });
+    rollbackAuthUser = false;
 
     await createSessionCookie(idToken);
     await createAuditLog({ userId: uid, action: 'user.signup' });
 
     return parseStringify({ $id: uid, ...profile });
   } catch (error) {
-    if (uid) {
+    if (uid && rollbackAuthUser) {
       await adminAuth().deleteUser(uid).catch((e) => console.error('Rollback of auth user failed:', e));
     }
     const message = error instanceof Error ? error.message : 'Failed to create account';

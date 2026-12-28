@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 
-import { createTransaction } from "@/lib/actions/transaction.actions";
+import { transferFunds } from "@/lib/actions/transfer.actions";
 
 import { BankDropdown } from "./BankDropdown";
 import { Button } from "./ui/button";
@@ -35,6 +35,9 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [transferError, setTransferError] = useState('');
+  // One key per transfer attempt: a double click or a retry reuses it, so the
+  // server never records the same transfer twice.
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -47,24 +50,28 @@ const PaymentTransferForm = ({ accounts }: PaymentTransferFormProps) => {
   });
 
   const submit = async (data: z.infer<typeof formSchema>) => {
+    if (isLoading) return;
     setIsLoading(true);
     setTransferError('');
 
     try {
-      const newTransaction = await createTransaction({
+      const result = await transferFunds({
+        idempotencyKey,
         name: data.name,
         amount: data.amount,
         senderBankId: data.senderBank,
         receiverBankId: data.receiverBank,
       });
 
-      if (newTransaction) {
+      if (result.ok) {
         form.reset();
+        setIdempotencyKey(crypto.randomUUID());
         router.push("/");
+        return;
       }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Transfer failed. Please try again.';
-      setTransferError(message);
+      setTransferError(result.error);
+    } catch {
+      setTransferError('The transfer could not be recorded. Please try again.');
     }
 
     setIsLoading(false);

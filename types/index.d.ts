@@ -75,6 +75,9 @@ declare type Transaction = {
   date: string;
   image: string;
   $createdAt: string;
+  /** Stored status of a transfer made in this app. */
+  status?: string;
+  transferStatus?: string;
   channel: string;
   senderBankId: string;
   receiverBankId: string;

@@ -50,16 +50,17 @@ env:
     value: https://agentstudio--ridelinkx.us-east4.hosted.app
   - variable: STUDIO_AGENT_ID            # "Horizon assistant" agent registered by scripts/agentstudio-setup.mjs
     value: agt_1d4d0b24acf2de007c174a44
-  # The four secrets below MUST exist in Secret Manager before this file is deployed
-  # (firebase apphosting:secrets:set <NAME>), or the rollout fails with "Error resolving secret version".
-  - variable: STUDIO_API_KEY
-    secret: STUDIO_API_KEY
-  - variable: STUDIO_SECRET_GET_WALLET_BALANCE
-    secret: STUDIO_SECRET_GET_WALLET_BALANCE
-  - variable: STUDIO_SECRET_LIST_RECENT_COLLECTIONS
-    secret: STUDIO_SECRET_LIST_RECENT_COLLECTIONS
-  - variable: STUDIO_SECRET_GET_LINKED_ACCOUNTS
-    secret: STUDIO_SECRET_GET_LINKED_ACCOUNTS
+  # Uncomment the four secrets below only after each exists in Secret Manager
+  # (firebase apphosting:secrets:set <NAME>). A missing secret fails the rollout
+  # with "Error resolving secret version". Until then /assistant says it is not set up.
+  # - variable: STUDIO_API_KEY
+  #   secret: STUDIO_API_KEY
+  # - variable: STUDIO_SECRET_GET_WALLET_BALANCE
+  #   secret: STUDIO_SECRET_GET_WALLET_BALANCE
+  # - variable: STUDIO_SECRET_LIST_RECENT_COLLECTIONS
+  #   secret: STUDIO_SECRET_LIST_RECENT_COLLECTIONS
+  # - variable: STUDIO_SECRET_GET_LINKED_ACCOUNTS
+  #   secret: STUDIO_SECRET_GET_LINKED_ACCOUNTS
   # - variable: NEXT_PUBLIC_SENTRY_DSN      # optional: your own Sentry project's DSN
   #   secret: NEXT_PUBLIC_SENTRY_DSN
   #   availability: [BUILD, RUNTIME]

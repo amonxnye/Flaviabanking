@@ -75,13 +75,12 @@ const ManageAccounts = ({ accounts, userName }: { accounts: Account[]; userName:
     setIsLoading(true);
     setMessage(null);
     try {
-      if (editing) {
-        await updateAccount(editing.id, values);
-        setMessage({ type: 'success', text: 'Account updated.' });
-      } else {
-        await createAccount(values);
-        setMessage({ type: 'success', text: 'Account added.' });
+      const result = editing ? await updateAccount(editing.id, values) : await createAccount(values);
+      if (result.error) {
+        setMessage({ type: 'error', text: result.error });
+        return;
       }
+      setMessage({ type: 'success', text: editing ? 'Account updated.' : 'Account added.' });
       setShowForm(false);
       setEditing(null);
       form.reset(emptyValues);
@@ -98,7 +97,11 @@ const ManageAccounts = ({ accounts, userName }: { accounts: Account[]; userName:
     setIsLoading(true);
     setMessage(null);
     try {
-      await deleteAccount(account.id);
+      const result = await deleteAccount(account.id);
+      if (result.error) {
+        setMessage({ type: 'error', text: result.error });
+        return;
+      }
       setMessage({ type: 'success', text: 'Account removed.' });
       router.refresh();
     } catch (error) {

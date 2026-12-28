@@ -5,6 +5,9 @@ import { adminAuth, adminDb, COLLECTIONS, toDoc, toDocs } from "../firebase/admi
 import { clearSessionCookie, getSessionUid } from "../session";
 import { parseStringify } from "../utils";
 
+// Firestore allows 500 writes per batch; stay under it.
+const DELETE_BATCH_SIZE = 400;
+
 const optionalText = (max: number) => z.string().trim().max(max).optional().default('');
 
 const profileUpdateSchema = z.object({
@@ -121,21 +124,45 @@ export const exportUserData = async (userId: string) => {
   }
 };
 
+/**
+ * Delete the signed-in user's account.
+ *
+ * Deleted: profile, accounts, the transfers between them, wallet history,
+ * and the login. Kept: security audit logs.
+ *
+ * Order: Firestore in batches, then the login last. If a step fails the user can still sign in and retry; a
+ * login left without a profile can finish sign-up again.
+ */
 export const deleteUserAccount = async (userId: string) => {
   try {
     await requireSelf(userId);
 
     const db = adminDb();
-    const banks = await listUserAccounts(userId);
-    for (const bank of banks) {
-      const { sent, received } = await listAccountTransactions(bank.$id);
-      for (const txn of [...sent, ...received]) {
-        await db.collection(COLLECTIONS.transactions).doc(txn.$id).delete();
-      }
-      await db.collection(COLLECTIONS.accounts).doc(bank.$id).delete();
+    const userRef = db.collection(COLLECTIONS.users).doc(userId);
+    const accounts = await listUserAccounts(userId);
+
+    // Transfers are always between the user's own accounts, so both
+    // directions belong to them.
+    // A transfer is listed under both of its accounts; collect each id once.
+    const transferIds = new Set<string>();
+    const refs: FirebaseFirestore.DocumentReference[] = [];
+    for (const account of accounts) {
+      const { sent, received } = await listAccountTransactions(account.$id);
+      [...sent, ...received].forEach((txn) => transferIds.add(txn.$id));
+      refs.push(db.collection(COLLECTIONS.accounts).doc(account.$id));
+    }
+    transferIds.forEach((id) => refs.push(db.collection(COLLECTIONS.transactions).doc(id)));
+    const wallet = await db.collection(COLLECTIONS.walletTransactions).where('userId', '==', userId).get();
+    refs.push(...wallet.docs.map((d) => d.ref));
+    refs.push(userRef); // profile last, so a partial failure can be retried
+
+    for (let i = 0; i < refs.length; i += DELETE_BATCH_SIZE) {
+      const batch = db.batch();
+      refs.slice(i, i + DELETE_BATCH_SIZE).forEach((ref) => batch.delete(ref));
+      await batch.commit();
     }
 
-    await db.collection(COLLECTIONS.users).doc(userId).delete();
+    // The login.
     await adminAuth().deleteUser(userId);
 
     clearSessionCookie();
