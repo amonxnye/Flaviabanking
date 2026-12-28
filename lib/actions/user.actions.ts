@@ -1,17 +1,9 @@
 'use server';
 
-import { encryptId, extractCustomerIdFromUrl, parseStringify } from "../utils";
-import { CountryCode, ProcessorTokenCreateRequest, ProcessorTokenCreateRequestProcessorEnum, Products } from "plaid";
-
-import { plaidClient } from '@/lib/plaid';
-import { revalidatePath } from "next/cache";
-import { addFundingSource, createDwollaCustomer } from "./dwolla.actions";
+import { parseStringify } from "../utils";
 import { createAuditLog } from "../audit";
-import { removeFundingSource } from "./dwolla.actions";
 import { adminAuth, adminDb, COLLECTIONS, serverTimestamp, toDoc } from "../firebase/admin";
 import { clearSessionCookie, createSessionCookie, getSessionUid } from "../session";
-import { createBankAccount, getBanks } from "../banks";
-import { checkBankLimit, getPlanForUser } from "../plans";
 
 // User profile documents live at users/{uid}, so a profile's $id is the
 // Firebase Auth uid. `userId` is stored too for backwards-compatible reads.
@@ -53,11 +45,48 @@ export const signIn = async ({ idToken }: signInProps) => {
 }
 
 /**
+ * Google (or any Firebase provider) sign-in: the browser already authenticated,
+ * so a missing profile is created from the token's name and email instead of
+ * sending the user through the sign-up form.
+ */
+export const signInWithProvider = async ({ idToken }: signInProps) => {
+  try {
+    const decoded = await adminAuth().verifyIdToken(idToken);
+    const uid = decoded.uid;
+
+    let user = await getUserInfo({ userId: uid });
+    if (!user) {
+      const displayName = (decoded.name as string | undefined)?.trim() || decoded.email?.split('@')[0] || 'User';
+      const [firstName, ...rest] = displayName.split(/\s+/);
+      const profile = {
+        email: decoded.email || '',
+        firstName,
+        lastName: rest.join(' ') || '',
+        organization: '',
+        userId: uid,
+        name: displayName,
+      };
+      await adminDb().collection(COLLECTIONS.users).doc(uid).set({ ...profile, createdAt: serverTimestamp() });
+      await createAuditLog({ userId: uid, action: 'user.signup' });
+      user = parseStringify({ $id: uid, ...profile });
+    }
+
+    await createSessionCookie(idToken);
+    await createAuditLog({ userId: uid, action: 'user.login' });
+
+    return user;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Sign-in failed';
+    return { error: message };
+  }
+}
+
+/**
  * Called after the browser created (or, to finish an earlier attempt, signed
- * in to) the Firebase Auth user. Creates the Dwolla customer and the profile
- * document, then starts the session. If anything fails before the profile is
- * written, the auth user is removed so the email can be retried. An auth user
- * that already has a profile is never removed.
+ * in to) the Firebase Auth user. Creates the profile document, then starts the
+ * session. If anything fails before the profile is written, the auth user is
+ * removed so the email can be retried. An auth user that already has a profile
+ * is never removed.
  */
 export const signUp = async ({ idToken, ...userData }: CompleteSignUpParams) => {
   const { email, firstName, lastName } = userData;
@@ -76,21 +105,15 @@ export const signUp = async ({ idToken, ...userData }: CompleteSignUpParams) => 
     }
     rollbackAuthUser = true;
 
-    const dwollaCustomerUrl = await createDwollaCustomer({
-      ...userData,
-      type: 'personal'
-    })
-
-    if(!dwollaCustomerUrl) throw new Error('Error creating Dwolla customer')
-
-    const dwollaCustomerId = extractCustomerIdFromUrl(dwollaCustomerUrl);
-
+    // Only these fields are stored: a direct call to this action could send
+    // others (for example planTier), and none may reach the profile.
     const profile = {
-      ...userData,
+      email,
+      firstName,
+      lastName,
+      organization: userData.organization?.trim() || '',
       userId: uid,
       name: `${firstName} ${lastName}`,
-      dwollaCustomerId,
-      dwollaCustomerUrl,
     };
 
     await adminDb().collection(COLLECTIONS.users).doc(uid).set({
@@ -136,104 +159,5 @@ export const logoutAccount = async () => {
     return true;
   } finally {
     clearSessionCookie();
-  }
-}
-
-export const createLinkToken = async () => {
-  try {
-    const user = await getLoggedInUser();
-    if (!user) return null;
-
-    const tokenParams = {
-      user: {
-        client_user_id: user.$id
-      },
-      client_name: `${user.firstName} ${user.lastName}`,
-      products: ['auth'] as Products[],
-      language: 'en',
-      country_codes: ['US'] as CountryCode[],
-    }
-
-    const response = await plaidClient.linkTokenCreate(tokenParams);
-
-    return parseStringify({ linkToken: response.data.link_token })
-  } catch (error) {
-    console.log(error);
-  }
-}
-
-/**
- * Link a bank for the signed-in user. The user comes from the session, never
- * from the browser. Returns { error } instead of throwing so the UI can show
- * it (Next.js hides thrown messages in production).
- */
-export const exchangePublicToken = async ({
-  publicToken,
-}: exchangePublicTokenProps) => {
-  const user = await getLoggedInUser();
-  if (!user) return { error: 'Please sign in again.' };
-
-  const banks = await getBanks({ userId: user.$id });
-  const limit = checkBankLimit(banks.length, getPlanForUser(user.planTier).tier);
-  if (!limit.allowed) return { error: limit.message };
-
-  let fundingSourceUrl: string | null | undefined;
-  try {
-    // Exchange public token for access token and item ID
-    const response = await plaidClient.itemPublicTokenExchange({
-      public_token: publicToken,
-    });
-
-    const accessToken = response.data.access_token;
-    const itemId = response.data.item_id;
-
-    // Get account information from Plaid using the access token
-    const accountsResponse = await plaidClient.accountsGet({
-      access_token: accessToken,
-    });
-
-    const accountData = accountsResponse.data.accounts[0];
-
-    // Create a processor token for Dwolla using the access token and account ID
-    const request: ProcessorTokenCreateRequest = {
-      access_token: accessToken,
-      account_id: accountData.account_id,
-      processor: "dwolla" as ProcessorTokenCreateRequestProcessorEnum,
-    };
-
-    const processorTokenResponse = await plaidClient.processorTokenCreate(request);
-    const processorToken = processorTokenResponse.data.processor_token;
-
-    // Create a funding source URL for the account using the Dwolla customer ID, processor token, and bank name
-    fundingSourceUrl = await addFundingSource({
-      dwollaCustomerId: user.dwollaCustomerId,
-      processorToken,
-      bankName: accountData.name,
-    });
-
-    if (!fundingSourceUrl) throw new Error('Dwolla did not create a funding source');
-
-    await createBankAccount({
-      userId: user.$id,
-      bankId: itemId,
-      accountId: accountData.account_id,
-      accessToken,
-      fundingSourceUrl,
-      shareableId: encryptId(accountData.account_id),
-    });
-
-    await createAuditLog({ userId: user.$id, action: 'bank.connect' });
-
-    // Revalidate the path to reflect the changes
-    revalidatePath("/");
-
-    return parseStringify({
-      publicTokenExchange: "complete",
-    });
-  } catch (error) {
-    console.error("An error occurred while creating exchanging token:", error);
-    // Do not leave an orphan funding source in Dwolla.
-    if (fundingSourceUrl) await removeFundingSource(fundingSourceUrl);
-    return { error: 'We could not link this bank. Please try again.' };
   }
 }

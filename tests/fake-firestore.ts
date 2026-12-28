@@ -39,6 +39,19 @@ export class FakeFirestore {
     };
   }
 
+  /** Serial stand-in: reads go straight through, writes apply when fn resolves. */
+  async runTransaction<T>(fn: (tx: any) => Promise<T>): Promise<T> {
+    const writes: Array<() => Promise<void>> = [];
+    const tx = {
+      get: (ref: FakeDocRef) => ref.get(),
+      set: (ref: FakeDocRef, data: Data) => writes.push(() => ref.set(data)),
+      update: (ref: FakeDocRef, data: Data) => writes.push(() => ref.update(data)),
+    };
+    const result = await fn(tx);
+    for (const write of writes) await write();
+    return result;
+  }
+
   nextId() {
     this.seq += 1;
     return `auto${this.seq}`;
@@ -141,7 +154,7 @@ export function fakeAdminModule(getDb: () => FakeFirestore, getAuth: () => Recor
     adminAuth: () => getAuth(),
     COLLECTIONS: {
       users: "users",
-      banks: "banks",
+      accounts: "accounts",
       transactions: "transactions",
       auditLogs: "auditLogs",
       walletTransactions: "walletTransactions",
